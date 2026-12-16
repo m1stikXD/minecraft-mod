@@ -17,14 +17,14 @@ public final class Hud {
 
     public static void render(GuiGraphics g, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || mc.options.renderDebug) return;
+        if (mc.player == null || mc.options.hideGui) return;
 
         int y = 4;
         if (Feature.INFO_HUD.enabled) {
             String text = "FPS " + mc.getFps() + "  XYZ " + mc.player.getBlockX() + " "
                     + mc.player.getBlockY() + " " + mc.player.getBlockZ();
             panel(g, 4, y, mc.font.width(text) + 10, 15);
-            g.drawString(mc.font, text, 10, y + 4, 0xFFFFFF);
+            g.drawString(mc.font, text, 10, y + 4, 0xFFFFFFFF);
             y += 19;
         }
 
@@ -33,10 +33,10 @@ public final class Hud {
                 int seconds = effect.getDuration() / 20;
                 String time = effect.isInfiniteDuration() ? "∞"
                         : String.format("%d:%02d", seconds / 60, seconds % 60);
-                String text = effect.getEffect().getDisplayName().getString()
+                String text = effect.getEffect().value().getDisplayName().getString()
                         + " " + (effect.getAmplifier() + 1) + "  " + time;
                 panel(g, 4, y, mc.font.width(text) + 10, 15);
-                g.drawString(mc.font, text, 10, y + 4, 0xFFFFFF);
+                g.drawString(mc.font, text, 10, y + 4, 0xFFFFFFFF);
                 y += 17;
             }
         }
@@ -62,8 +62,8 @@ public final class Hud {
             int ty = height / 2 + 12;
             float ratio = Math.max(0, Math.min(1, target.getHealth() / target.getMaxHealth()));
             panel(g, x, ty, 120, 32);
-            g.drawString(mc.font, mc.font.plainSubstrByWidth(target.getName().getString(), 108), x + 6, ty + 5, 0xFFFFFF);
-            g.drawString(mc.font, String.format("%.1f HP", target.getHealth()), x + 6, ty + 16, 0xBBBBBB);
+            g.drawString(mc.font, mc.font.plainSubstrByWidth(target.getName().getString(), 108), x + 6, ty + 5, 0xFFFFFFFF);
+            g.drawString(mc.font, String.format("%.1f HP", target.getHealth()), x + 6, ty + 16, 0xFFBBBBBB);
             g.fill(x + 6, ty + 27, x + 114, ty + 29, 0xFF333340);
             g.fill(x + 6, ty + 27, x + 6 + (int) (108 * ratio), ty + 29, ACCENT);
         }

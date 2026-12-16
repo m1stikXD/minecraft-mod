@@ -29,8 +29,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g);
-        g.drawCenteredString(font, "§d§lNOVA VISUALS", width / 2, 22, 0xFFFFFF);
+        g.drawCenteredString(font, "§d§lNOVA VISUALS", width / 2, 22, 0xFFFFFFFF);
         super.render(g, mouseX, mouseY, partialTick);
     }
 

@@ -10,12 +10,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.8'
+          gradle-version: '9.2.0'
       - run: gradle build --no-daemon
+      - name: Show mixin targets
+        run: |
+          J=$(find ~/.gradle .gradle -name '*minecraft*.jar' -path '*1.21.11*' | grep -iv sources | xargs -I{} sh -c 'unzip -l {} | grep -q net/minecraft/client/renderer/fog/FogRenderer.class && echo {}' | head -1)
+          echo "$J"
+          javap -p -cp "$J" net.minecraft.client.renderer.fog.FogRenderer | grep computeFogColor
+          javap -p -cp "$J" 'net.minecraft.client.multiplayer.ClientLevel$ClientLevelData' | grep DayTime
       - uses: actions/upload-artifact@v4
         with:
-          name: novavisuals-jar
-          path: build/libs/novavisuals-1.0.0.jar
+          name: novavisuals-1.21.11
+          path: build/libs/novavisuals-2.0.0.jar

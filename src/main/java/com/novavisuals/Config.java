@@ -1,6 +1,6 @@
 package com.novavisuals;
 
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 public final class Config {
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("novavisuals.properties");
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("novavisuals.properties");
 
     public static void load() {
         if (!Files.exists(FILE)) return;
