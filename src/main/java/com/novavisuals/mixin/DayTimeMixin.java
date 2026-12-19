@@ -12,5 +12,6 @@ public class DayTimeMixin {
     @Inject(method = "getDayTime", at = @At("RETURN"), cancellable = true)
     private void novavisuals$alwaysDay(CallbackInfoReturnable<Long> cir) {
         if (Feature.ALWAYS_DAY.enabled) cir.setReturnValue(6000L);
+        else if (Feature.ALWAYS_NIGHT.enabled) cir.setReturnValue(18000L);
     }
 }

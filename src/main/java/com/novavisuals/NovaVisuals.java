@@ -97,6 +97,7 @@ public class NovaVisuals implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         PudgeHook.tick(mc);
+        KillEffects.tick(mc);
         while (menuKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new MenuScreen());
         }

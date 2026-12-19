@@ -227,6 +227,8 @@ public class MenuScreen extends Screen {
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             feature.enabled = !feature.enabled;
+            if (feature.enabled && feature == Feature.ALWAYS_DAY) Feature.ALWAYS_NIGHT.enabled = false;
+            if (feature.enabled && feature == Feature.ALWAYS_NIGHT) Feature.ALWAYS_DAY.enabled = false;
             Config.save();
         }
 
