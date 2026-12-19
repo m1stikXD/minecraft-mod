@@ -46,7 +46,10 @@ public class NovaVisuals implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(NovaVisuals::tick);
 
         AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
-            if (level.isClientSide()) PudgeHook.onAttack(target);
+            if (level.isClientSide()) {
+                PudgeHook.onAttack(target);
+                SoundSettings.onAttack(player, target);
+            }
             if (Feature.HIT_PARTICLES.enabled && level.isClientSide()) {
                 for (int i = 0; i < 20; i++) {
                     level.addParticle(ParticleTypes.FIREWORK,

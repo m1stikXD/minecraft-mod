@@ -8,6 +8,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
+
 /** Тёмное меню с вкладками слева и карточками модулей справа. */
 public class MenuScreen extends Screen {
     private static final int ACCENT = 0xFFB070FF;
@@ -34,6 +37,25 @@ public class MenuScreen extends Screen {
 
         int gap = 6, cx = px + SIDEBAR_W + 10, cw = pw - SIDEBAR_W - 20;
         int cardW = (cw - gap) / 2, cardH = 30;
+        if (selected == Feature.Category.SOUNDS) {
+            int y0 = py + 34;
+            for (int col = 0; col < 2; col++) {
+                final boolean crit = col == 1;
+                int x = cx + col * (cardW + gap);
+                addRenderableWidget(new Card(x, y0, cardW, cardH, crit ? Feature.CRIT_SOUND : Feature.HIT_SOUND));
+                int sy = y0 + cardH + 8;
+                addRenderableWidget(new Selector(x, sy, cardW, 22, "Звук",
+                        () -> SoundSettings.soundName(crit), d -> SoundSettings.cycleSound(crit, d),
+                        "Выбор звука. Левая кнопка мыши листает вперёд, правая назад. При смене звучит пример."));
+                addRenderableWidget(new Selector(x, sy + 26, cardW, 22, "Громкость",
+                        () -> SoundSettings.volumeName(crit), d -> SoundSettings.cycleVolume(crit, d),
+                        "Громкость звука. Левая кнопка увеличивает, правая уменьшает."));
+                addRenderableWidget(new Selector(x, sy + 52, cardW, 22, "Тон",
+                        () -> SoundSettings.pitchName(crit), d -> SoundSettings.cyclePitch(crit, d),
+                        "Высота тона. Больше значение, тоньше и выше звук. Левая кнопка повышает, правая понижает."));
+            }
+            return;
+        }
         int i = 0;
         for (Feature f : Feature.values()) {
             if (f.category != selected) continue;
@@ -64,6 +86,11 @@ public class MenuScreen extends Screen {
             if (child instanceof Card c && c.isMouseOver(mx, my)) {
                 title = c.feature.title;
                 desc = c.feature.desc;
+                break;
+            }
+            if (child instanceof Selector sel && sel.isMouseOver(mx, my)) {
+                title = sel.label;
+                desc = sel.tip;
                 break;
             }
             if (child instanceof Swatch sw && sw.isMouseOver(mx, my)) {
@@ -230,6 +257,44 @@ public class MenuScreen extends Screen {
             SkyGrade.setIndex(index);
             Feature.SKY_COLOR.enabled = true;
             Config.save();
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class Selector extends AbstractWidget {
+        final String label, tip;
+        private final Supplier<String> value;
+        private final IntConsumer action;
+
+        Selector(int x, int y, int w, int h, String label, Supplier<String> value, IntConsumer action, String tip) {
+            super(x, y, w, h, Component.literal(label));
+            this.label = label;
+            this.value = value;
+            this.action = action;
+            this.tip = tip;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+            var font = Minecraft.getInstance().font;
+            roundRect(g, getX(), getY(), getWidth(), getHeight(), 6, isHoveredOrFocused() ? 0xFF262634 : 0xFF1B1B26);
+            g.drawString(font, label, getX() + 8, getY() + (getHeight() - 8) / 2, 0xFF8A8A9C);
+            String v = value.get();
+            g.drawString(font, v, getX() + getWidth() - 8 - font.width(v), getY() + (getHeight() - 8) / 2, ACCENT);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            action.accept(event.button() == 1 ? -1 : 1);
+            Config.save();
+        }
+
+        @Override
+        public boolean isValidClickButton(net.minecraft.client.input.MouseButtonInfo info) {
+            return info.button() == 0 || info.button() == 1;
         }
 
         @Override
