@@ -15,6 +15,13 @@ jobs:
         with:
           gradle-version: '9.2.0'
       - run: gradle build --no-daemon
+      - name: Sound check
+        run: |
+          J=$(find ~/.gradle .gradle -name "*minecraft*.jar" -path "*1.21.11*" | grep -iv sources | xargs -I{} sh -c "unzip -l {} | grep -q net/minecraft/client/sounds/SoundManager.class && echo {}" | head -1)
+          echo CHK-START
+          javap -p -cp "$J" net.minecraft.client.sounds.SoundManager | grep -E " play\(| playDelayed\("
+          javap -p -cp "$J" net.minecraft.client.resources.sounds.SoundInstance | grep -E "Identifier|Location"
+          echo CHK-END
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11
