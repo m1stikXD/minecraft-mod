@@ -39,7 +39,8 @@ public final class PudgeHook {
     }
 
     public static void tick(Minecraft mc) {
-        if (!Feature.PUDGE_HOOK.enabled || mc.level == null || mc.player == null) {
+        if (mc.level == null || mc.player == null
+                || !(Feature.PUDGE_HOOK.enabled || KillEffects.anyEnabled())) {
             HOOKS.clear();
             lastTarget = null;
             return;
@@ -48,7 +49,8 @@ public final class PudgeHook {
             if (System.currentTimeMillis() - lastHit > 5000 || lastTarget.isRemoved()) {
                 lastTarget = null;
             } else if (lastTarget.isDeadOrDying()) {
-                HOOKS.add(new Hook(lastTarget));
+                if (Feature.PUDGE_HOOK.enabled) HOOKS.add(new Hook(lastTarget));
+                KillEffects.onKill(mc, lastTarget);
                 lastTarget = null;
             }
         }
