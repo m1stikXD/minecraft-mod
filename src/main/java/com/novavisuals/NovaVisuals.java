@@ -53,7 +53,7 @@ public class NovaVisuals implements ClientModInitializer {
             }
             if (Feature.HIT_PARTICLES.enabled && level.isClientSide()) {
                 for (int i = 0; i < 20; i++) {
-                    level.addParticle(ParticleTypes.FIREWORK,
+                    level.addAlwaysVisibleParticle(ParticleTypes.FIREWORK,
                             target.getX(), target.getY() + target.getBbHeight() / 2, target.getZ(),
                             (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4);
                 }
@@ -108,7 +108,7 @@ public class NovaVisuals implements ClientModInitializer {
         if (Feature.JUMP_CIRCLES.enabled && wasOnGround && !onGround && player.getDeltaMovement().y > 0) {
             for (int i = 0; i < 32; i++) {
                 double a = Math.PI * 2 * i / 32;
-                mc.level.addParticle(ParticleTypes.END_ROD,
+                mc.level.addAlwaysVisibleParticle(ParticleTypes.END_ROD,
                         player.getX(), player.getY() + 0.05, player.getZ(),
                         Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12);
             }
@@ -116,7 +116,7 @@ public class NovaVisuals implements ClientModInitializer {
         wasOnGround = onGround;
 
         if (Feature.TRAILS.enabled && player.getDeltaMovement().horizontalDistanceSqr() > 0.005) {
-            mc.level.addParticle(ParticleTypes.WITCH, player.getX(), player.getY() + 0.1, player.getZ(), 0, 0, 0);
+            mc.level.addAlwaysVisibleParticle(ParticleTypes.WITCH, player.getX(), player.getY() + 0.1, player.getZ(), 0, 0, 0);
         }
     }
 }

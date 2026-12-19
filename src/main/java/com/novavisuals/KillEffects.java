@@ -52,7 +52,7 @@ public final class KillEffects {
                         for (int k = 0; k < 3; k++) {
                             double ang = (a.age - k * 0.35) * 0.45 + strand * Math.PI;
                             double r = 0.9 - a.age * 0.015;
-                            level.addParticle(ParticleTypes.END_ROD, a.x + Math.cos(ang) * r,
+                            level.addAlwaysVisibleParticle(ParticleTypes.END_ROD, a.x + Math.cos(ang) * r,
                                     a.y + (a.age - k * 0.35) * 0.09, a.z + Math.sin(ang) * r, 0, 0.01, 0);
                         }
                     }
@@ -64,7 +64,7 @@ public final class KillEffects {
                         double r = 0.3 + n * 0.18;
                         for (int i = 0; i < 28; i++) {
                             double ang = Math.PI * 2 * i / 28;
-                            level.addParticle(ParticleTypes.ELECTRIC_SPARK, a.x + Math.cos(ang) * r, a.y + 0.1,
+                            level.addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, a.x + Math.cos(ang) * r, a.y + 0.1,
                                     a.z + Math.sin(ang) * r, 0, 0.02, 0);
                         }
                     }
@@ -73,13 +73,13 @@ public final class KillEffects {
                     if (a.age <= 9) {
                         double py = a.y + 10 - a.age * (10.0 / 9);
                         for (int i = 0; i < 6; i++) {
-                            level.addParticle(i % 2 == 0 ? ParticleTypes.FLAME : ParticleTypes.LARGE_SMOKE,
+                            level.addAlwaysVisibleParticle(i % 2 == 0 ? ParticleTypes.FLAME : ParticleTypes.LARGE_SMOKE,
                                     a.x + (Math.random() - 0.5) * 0.5, py + i * 0.25,
                                     a.z + (Math.random() - 0.5) * 0.5, 0, 0.05, 0);
                         }
                     }
                     if (a.age == 9) {
-                        level.addParticle(ParticleTypes.EXPLOSION_EMITTER, a.x, a.y + 0.5, a.z, 0, 0, 0);
+                        level.addAlwaysVisibleParticle(ParticleTypes.EXPLOSION_EMITTER, a.x, a.y + 0.5, a.z, 0, 0, 0);
                         level.playLocalSound(a.x, a.y, a.z, SoundEvents.GENERIC_EXPLODE.value(),
                                 SoundSource.PLAYERS, 1.0f, 1.0f, false);
                     }
@@ -88,7 +88,7 @@ public final class KillEffects {
                     double cy = a.y + a.height + 0.35 + Math.sin(a.age * 0.15) * 0.06 + a.age * 0.008;
                     for (int k = 0; k < 6; k++) {
                         double ang = a.age * 0.35 + k * Math.PI * 2 / 6;
-                        level.addParticle(new DustParticleOptions(0xFFD700, 1.0f),
+                        level.addAlwaysVisibleParticle(new DustParticleOptions(0xFFD700, 1.0f),
                                 a.x + Math.cos(ang) * 0.4, cy, a.z + Math.sin(ang) * 0.4, 0, 0, 0);
                     }
                 }
@@ -121,7 +121,7 @@ public final class KillEffects {
         if (Feature.KILL_NIMBUS.enabled) ANIMS.add(new Anim(3, 60, t));
         if (Feature.KILL_SOUL.enabled) {
             for (int i = 0; i < 24; i++) {
-                level.addParticle(i % 3 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL,
+                level.addAlwaysVisibleParticle(i % 3 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL,
                         x + r.nextDouble(-0.4, 0.4), y - 0.4 + r.nextDouble(0.6), z + r.nextDouble(-0.4, 0.4),
                         r.nextDouble(-0.02, 0.02), 0.07 + r.nextDouble(0.05), r.nextDouble(-0.02, 0.02));
             }
@@ -135,20 +135,20 @@ public final class KillEffects {
         if (Feature.KILL_FIREWORK.enabled) {
             for (int i = 0; i < 70; i++) {
                 double[] d = sphere(r);
-                level.addParticle(ParticleTypes.FIREWORK, x, y, z, d[0] * 0.3, d[1] * 0.3, d[2] * 0.3);
+                level.addAlwaysVisibleParticle(ParticleTypes.FIREWORK, x, y, z, d[0] * 0.3, d[1] * 0.3, d[2] * 0.3);
             }
             sound(level, SoundEvents.FIREWORK_ROCKET_BLAST, x, y, z);
         }
         if (Feature.KILL_TOTEM.enabled) {
             for (int i = 0; i < 45; i++) {
-                level.addParticle(ParticleTypes.TOTEM_OF_UNDYING, x, y, z,
+                level.addAlwaysVisibleParticle(ParticleTypes.TOTEM_OF_UNDYING, x, y, z,
                         r.nextDouble(-0.5, 0.5), r.nextDouble(-0.1, 0.7), r.nextDouble(-0.5, 0.5));
             }
             sound(level, SoundEvents.TOTEM_USE, x, y, z);
         }
         if (Feature.KILL_PORTAL.enabled) {
             for (int i = 0; i < 60; i++) {
-                level.addParticle(ParticleTypes.PORTAL, x + r.nextDouble(-0.3, 0.3), y + r.nextDouble(-0.5, 0.5),
+                level.addAlwaysVisibleParticle(ParticleTypes.PORTAL, x + r.nextDouble(-0.3, 0.3), y + r.nextDouble(-0.5, 0.5),
                         z + r.nextDouble(-0.3, 0.3), r.nextDouble(-1, 1), r.nextDouble(-1, 1), r.nextDouble(-1, 1));
             }
             sound(level, SoundEvents.ENDERMAN_TELEPORT, x, y, z);
@@ -157,7 +157,7 @@ public final class KillEffects {
             for (int i = 0; i < 70; i++) {
                 int color = java.awt.Color.HSBtoRGB(r.nextFloat(), 0.85f, 1f) & 0xFFFFFF;
                 double[] d = sphere(r);
-                level.addParticle(new DustParticleOptions(color, 1.2f), x, y, z,
+                level.addAlwaysVisibleParticle(new DustParticleOptions(color, 1.2f), x, y, z,
                         d[0] * 0.25, d[1] * 0.25 + 0.1, d[2] * 0.25);
             }
         }

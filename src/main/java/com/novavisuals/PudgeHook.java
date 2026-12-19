@@ -81,13 +81,13 @@ public final class PudgeHook {
             }
             for (int i = 0; i <= 10; i++) {
                 Vec3 p = hand.lerp(head, i / 10.0);
-                mc.level.addParticle(ParticleTypes.CRIT, p.x, p.y, p.z, 0, 0, 0);
+                mc.level.addAlwaysVisibleParticle(ParticleTypes.CRIT, p.x, p.y, p.z, 0, 0, 0);
             }
-            mc.level.addParticle(ParticleTypes.ENCHANTED_HIT, head.x, head.y, head.z, 0, 0, 0);
+            mc.level.addAlwaysVisibleParticle(ParticleTypes.ENCHANTED_HIT, head.x, head.y, head.z, 0, 0, 0);
 
             if (h.age >= THROW + PULL) {
                 Vec3 e = h.target.position().add(mid);
-                mc.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, e.x, e.y, e.z, 0, 0, 0);
+                mc.level.addAlwaysVisibleParticle(ParticleTypes.EXPLOSION_EMITTER, e.x, e.y, e.z, 0, 0, 0);
                 mc.level.playLocalSound(e.x, e.y, e.z, SoundEvents.GENERIC_EXPLODE.value(),
                         SoundSource.PLAYERS, 1.0f, 1.0f, false);
                 h.target.discard();
