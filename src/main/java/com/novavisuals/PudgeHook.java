@@ -45,6 +45,10 @@ public final class PudgeHook {
             lastTarget = null;
             return;
         }
+        // Запасной способ: цель берём из прицела в момент, когда зажата кнопка атаки.
+        if (mc.options.keyAttack.isDown() && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+            onAttack(hit.getEntity());
+        }
         if (lastTarget != null) {
             if (System.currentTimeMillis() - lastHit > 5000 || lastTarget.isRemoved()) {
                 lastTarget = null;

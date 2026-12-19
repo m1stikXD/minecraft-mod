@@ -100,7 +100,7 @@ public final class KillEffects {
     }
 
     public static boolean anyEnabled() {
-        return Feature.KILL_SOUL.enabled || Feature.KILL_LIGHTNING.enabled || Feature.KILL_FIREWORK.enabled
+        return Feature.KILL_NOTICE.enabled || Feature.KILL_SOUL.enabled || Feature.KILL_LIGHTNING.enabled || Feature.KILL_FIREWORK.enabled
                 || Feature.KILL_SPIRAL.enabled || Feature.KILL_RINGS.enabled
                 || Feature.KILL_METEOR.enabled || Feature.KILL_NIMBUS.enabled || Feature.KILL_TOTEM.enabled || Feature.KILL_PORTAL.enabled || Feature.KILL_CONFETTI.enabled;
     }
@@ -108,6 +108,10 @@ public final class KillEffects {
     public static void onKill(Minecraft mc, LivingEntity t) {
         ClientLevel level = mc.level;
         if (level == null) return;
+        if (Feature.KILL_NOTICE.enabled && mc.player != null) {
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "§a[Nova] убийство засчитано: " + t.getName().getString()), false);
+        }
         double x = t.getX(), y = t.getY() + t.getBbHeight() / 2, z = t.getZ();
         ThreadLocalRandom r = ThreadLocalRandom.current();
 
