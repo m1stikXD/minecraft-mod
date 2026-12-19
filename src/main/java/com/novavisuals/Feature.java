@@ -1,24 +1,36 @@
 package com.novavisuals;
 
 public enum Feature {
-    ARMOR_HUD("HUD брони", true),
-    EFFECTS_HUD("HUD эффектов", true),
-    TARGET_HUD("Информация о цели", true),
-    INFO_HUD("FPS и координаты", true),
-    HOTBAR_TARGET("Ник и HP цели над хотбаром", true),
-    TARGET_GLOW("Подсветка цели в прицеле", true),
-    INV_MOVE("Ходьба в инвентаре", false),
-    HIT_PARTICLES("Частицы при ударе", true),
-    JUMP_CIRCLES("Круги при прыжке", true),
-    TRAILS("След за игроком", false),
-    ALWAYS_DAY("Всегда день", false),
-    PINK_FOG("Фиолетовый туман", false);
+    ARMOR_HUD("HUD брони", Category.HUD, true),
+    EFFECTS_HUD("HUD эффектов", Category.HUD, true),
+    TARGET_HUD("Информация о цели", Category.HUD, true),
+    INFO_HUD("FPS и координаты", Category.HUD, true),
+    HOTBAR_TARGET("Ник и HP над хотбаром", Category.HUD, true),
+    TARGET_GLOW("Подсветка цели", Category.EFFECTS, true),
+    HIT_PARTICLES("Частицы при ударе", Category.EFFECTS, true),
+    JUMP_CIRCLES("Круги при прыжке", Category.EFFECTS, true),
+    TRAILS("След за игроком", Category.EFFECTS, false),
+    ALWAYS_DAY("Всегда день", Category.WORLD, false),
+    PINK_FOG("Фиолетовый туман", Category.WORLD, false),
+    INV_MOVE("Ходьба и бег в инвентаре", Category.PLAYER, false);
+
+    public enum Category {
+        HUD("HUD"), EFFECTS("Эффекты"), WORLD("Мир"), PLAYER("Игрок");
+
+        public final String title;
+
+        Category(String title) {
+            this.title = title;
+        }
+    }
 
     public final String title;
+    public final Category category;
     public boolean enabled;
 
-    Feature(String title, boolean enabled) {
+    Feature(String title, Category category, boolean enabled) {
         this.title = title;
+        this.category = category;
         this.enabled = enabled;
     }
 }

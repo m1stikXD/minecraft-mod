@@ -64,6 +64,12 @@ public class NovaVisuals implements ClientModInitializer {
                 k.setDown(InputConstants.isKeyDown(mc.getWindow(), bound.getValue()));
             }
         }
+        // Двойное нажатие вперёд мод не видит, поэтому включаем бег сам, пока зажат «вперёд».
+        var p = mc.player;
+        if (mc.options.keyUp.isDown() && !p.isUsingItem() && !p.horizontalCollision
+                && (p.getFoodData().getFoodLevel() > 6 || p.getAbilities().mayfly)) {
+            p.setSprinting(true);
+        }
     }
 
     private static void tick(Minecraft mc) {
