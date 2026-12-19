@@ -41,9 +41,10 @@ public final class Hud {
             }
         }
 
-        if (Feature.SELF_INFO.enabled) {
-            String text = mc.player.getName().getString() + "  "
-                    + String.format("%.1f", mc.player.getHealth()) + " HP";
+        if (Feature.HOTBAR_TARGET.enabled && mc.hitResult instanceof EntityHitResult th
+                && th.getEntity() instanceof LivingEntity victim && !victim.isInvisible()) {
+            String text = victim.getName().getString() + "  "
+                    + String.format("%.1f", victim.getHealth()) + " HP";
             int w = mc.font.width(text) + 10;
             int x = width / 2 - w / 2;
             int by = height - 62;
