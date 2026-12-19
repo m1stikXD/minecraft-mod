@@ -157,6 +157,11 @@ public class MenuScreen extends Screen {
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             feature.enabled = !feature.enabled;
+            if (feature.enabled && feature.category == Feature.Category.SKY) {
+                for (Feature other : Feature.values()) {
+                    if (other != feature && other.category == Feature.Category.SKY) other.enabled = false;
+                }
+            }
             Config.save();
         }
 

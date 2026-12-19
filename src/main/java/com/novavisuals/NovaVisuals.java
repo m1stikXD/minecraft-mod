@@ -45,6 +45,8 @@ public class NovaVisuals implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "hud"),
                 (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
 
+        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(ID, "skygrade"),
+                (graphics, delta) -> SkyGrade.render(graphics));
         ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::invMove);
         ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::fastExp);
         ClientTickEvents.END_CLIENT_TICK.register(NovaVisuals::tick);

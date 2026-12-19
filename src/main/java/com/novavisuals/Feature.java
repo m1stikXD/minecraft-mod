@@ -14,11 +14,14 @@ public enum Feature {
     TRAILS("След за игроком", Category.EFFECTS, false),
     ALWAYS_DAY("Всегда день", Category.WORLD, false),
     PINK_FOG("Фиолетовый туман", Category.WORLD, false),
+    SKY_SUNSET("GTA: закат", Category.SKY, false),
+    SKY_DAY("GTA: ясный день", Category.SKY, false),
+    SKY_NEON("GTA: неон", Category.SKY, false),
     FAST_EXP("Быстрый EXP", Category.PLAYER, false),
     INV_MOVE("Ходьба и бег в инвентаре", Category.PLAYER, false);
 
     public enum Category {
-        HUD("HUD"), EFFECTS("Эффекты"), WORLD("Мир"), PLAYER("Игрок");
+        HUD("HUD"), EFFECTS("Эффекты"), WORLD("Мир"), SKY("Небо"), PLAYER("Игрок");
 
         public final String title;
 
