@@ -21,6 +21,7 @@ jobs:
           echo "$J"
           javap -p -cp "$J" net.minecraft.client.renderer.fog.FogRenderer | grep computeFogColor
           javap -p -cp "$J" 'net.minecraft.client.multiplayer.ClientLevel$ClientLevelData' | grep DayTime
+          javap -p -cp "$J" net.minecraft.world.entity.Entity | grep isCurrentlyGlowing
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11

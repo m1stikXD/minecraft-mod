@@ -6,6 +6,7 @@ public enum Feature {
     TARGET_HUD("Информация о цели", true),
     INFO_HUD("FPS и координаты", true),
     HOTBAR_TARGET("Ник и HP цели над хотбаром", true),
+    TARGET_GLOW("Подсветка цели в прицеле", true),
     HIT_PARTICLES("Частицы при ударе", true),
     JUMP_CIRCLES("Круги при прыжке", true),
     TRAILS("След за игроком", false),
