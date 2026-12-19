@@ -7,11 +7,13 @@ public enum Feature {
     INFO_HUD("FPS и координаты", Category.HUD, true),
     HOTBAR_TARGET("Ник и HP над хотбаром", Category.HUD, true),
     TARGET_GLOW("Подсветка цели", Category.EFFECTS, true),
+    PUDGE_HOOK("Хук Пуджа при убийстве", Category.EFFECTS, true),
     HIT_PARTICLES("Частицы при ударе", Category.EFFECTS, true),
     JUMP_CIRCLES("Круги при прыжке", Category.EFFECTS, true),
     TRAILS("След за игроком", Category.EFFECTS, false),
     ALWAYS_DAY("Всегда день", Category.WORLD, false),
     PINK_FOG("Фиолетовый туман", Category.WORLD, false),
+    FAST_EXP("Быстрый EXP", Category.PLAYER, false),
     INV_MOVE("Ходьба и бег в инвентаре", Category.PLAYER, false);
 
     public enum Category {

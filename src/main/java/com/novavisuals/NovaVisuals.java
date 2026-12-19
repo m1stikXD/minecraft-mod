@@ -2,6 +2,12 @@ package com.novavisuals;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Items;
+import com.novavisuals.mixin.MinecraftAccessor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -26,6 +32,12 @@ public class NovaVisuals implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
+        var self = FabricLoader.getInstance().getModContainer(ID).orElseThrow();
+        for (String[] pack : new String[][]{{"lowfire", "Nova: Low Fire"},
+                {"nopumpkin", "Nova: No Pumpkin Blur"}, {"clearwater", "Nova: Clear Underwater"}}) {
+            ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath(ID, pack[0]),
+                    self, Component.literal(pack[1]), ResourcePackActivationType.NORMAL);
+        }
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.menu",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"))));
@@ -34,9 +46,11 @@ public class NovaVisuals implements ClientModInitializer {
                 (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
 
         ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::invMove);
+        ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::fastExp);
         ClientTickEvents.END_CLIENT_TICK.register(NovaVisuals::tick);
 
         AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
+            if (level.isClientSide()) PudgeHook.onAttack(target);
             if (Feature.HIT_PARTICLES.enabled && level.isClientSide()) {
                 for (int i = 0; i < 20; i++) {
                     level.addParticle(ParticleTypes.FIREWORK,
@@ -72,7 +86,17 @@ public class NovaVisuals implements ClientModInitializer {
         }
     }
 
+    /** Убирает паузу между бросками бутылок опыта, пока ты сам держишь кнопку использования. */
+    private static void fastExp(Minecraft mc) {
+        if (!Feature.FAST_EXP.enabled || mc.player == null || mc.screen != null) return;
+        if (mc.options.keyUse.isDown() && (mc.player.getMainHandItem().is(Items.EXPERIENCE_BOTTLE)
+                || mc.player.getOffhandItem().is(Items.EXPERIENCE_BOTTLE))) {
+            ((MinecraftAccessor) mc).novavisuals$setRightClickDelay(0);
+        }
+    }
+
     private static void tick(Minecraft mc) {
+        PudgeHook.tick(mc);
         while (menuKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new MenuScreen());
         }
