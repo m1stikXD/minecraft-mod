@@ -41,6 +41,16 @@ public final class Hud {
             }
         }
 
+        if (Feature.SELF_INFO.enabled) {
+            String text = mc.player.getName().getString() + "  "
+                    + String.format("%.1f", mc.player.getHealth()) + " HP";
+            int w = mc.font.width(text) + 10;
+            int x = width / 2 - w / 2;
+            int by = height - 62;
+            panel(g, x, by, w, 15);
+            g.drawString(mc.font, text, x + 6, by + 4, 0xFFFFFFFF);
+        }
+
         if (Feature.ARMOR_HUD.enabled) {
             int armorY = height - 90;
             for (EquipmentSlot slot : ARMOR) {

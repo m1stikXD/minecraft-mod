@@ -5,6 +5,8 @@ public enum Feature {
     EFFECTS_HUD("HUD эффектов", true),
     TARGET_HUD("Информация о цели", true),
     INFO_HUD("FPS и координаты", true),
+    SELF_INFO("Ник и HP над хотбаром", true),
+    GHOST_MOBS("Прозрачные существа", false),
     HIT_PARTICLES("Частицы при ударе", true),
     JUMP_CIRCLES("Круги при прыжке", true),
     TRAILS("След за игроком", false),

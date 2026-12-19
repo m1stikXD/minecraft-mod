@@ -21,6 +21,10 @@ jobs:
           echo "$J"
           javap -p -cp "$J" net.minecraft.client.renderer.fog.FogRenderer | grep computeFogColor
           javap -p -cp "$J" 'net.minecraft.client.multiplayer.ClientLevel$ClientLevelData' | grep DayTime
+      - name: Renderer signatures
+        run: |
+          J=$(find ~/.gradle .gradle -name "*minecraft*.jar" -path "*1.21.11*" | grep -iv sources | xargs -I{} sh -c "unzip -l {} | grep -q net/minecraft/client/renderer/entity/LivingEntityRenderer.class && echo {}" | head -1)
+          javap -p -cp "$J" net.minecraft.client.renderer.entity.LivingEntityRenderer | grep -E "RenderType|Tint|submit|render|isBodyVisible"
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11
