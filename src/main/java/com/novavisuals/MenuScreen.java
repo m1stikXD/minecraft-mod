@@ -54,6 +54,7 @@ public class MenuScreen extends Screen {
                         () -> SoundSettings.pitchName(crit), d -> SoundSettings.cyclePitch(crit, d),
                         "Высота тона. Больше значение, тоньше и выше звук. Левая кнопка повышает, правая понижает."));
             }
+            addRenderableWidget(new Card(cx, y0 + 122, cardW * 2 + gap, cardH, Feature.MUTE_VANILLA_HITS));
             return;
         }
         int i = 0;
