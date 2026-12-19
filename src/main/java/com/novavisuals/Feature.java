@@ -7,6 +7,7 @@ public enum Feature {
     INFO_HUD("FPS и координаты", Category.HUD, true),
     HOTBAR_TARGET("Ник и HP над хотбаром", Category.HUD, true),
     TARGET_GLOW("Подсветка цели", Category.EFFECTS, true),
+    ITEM_GLOW("Подсветка предметов", Category.EFFECTS, true),
     PUDGE_HOOK("Хук Пуджа при убийстве", Category.EFFECTS, true),
     HIT_PARTICLES("Частицы при ударе", Category.EFFECTS, true),
     JUMP_CIRCLES("Круги при прыжке", Category.EFFECTS, true),
