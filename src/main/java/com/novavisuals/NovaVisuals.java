@@ -48,11 +48,9 @@ public class NovaVisuals implements ClientModInitializer {
         });
     }
 
-    /** Ходьба с открытым инвентарём. Работает только в личном одиночном мире (не по сети, не при открытии для LAN). */
+    /** Ходьба с открытым инвентарём. Выключена по умолчанию, включается в меню. */
     private static void invMove(Minecraft mc) {
         if (!Feature.INV_MOVE.enabled || mc.player == null) return;
-        var server = mc.getSingleplayerServer();
-        if (server == null || server.isPublished()) return;
         var screen = mc.screen;
         boolean ok = screen instanceof MenuScreen
                 || (screen instanceof AbstractContainerScreen<?>
