@@ -22,14 +22,6 @@ jobs:
           javap -p -cp "$J" net.minecraft.client.renderer.fog.FogRenderer | grep computeFogColor
           javap -p -cp "$J" 'net.minecraft.client.multiplayer.ClientLevel$ClientLevelData' | grep DayTime
           javap -p -cp "$J" net.minecraft.world.entity.Entity | grep isCurrentlyGlowing
-      - name: Widget signatures
-        run: |
-          J=$(find ~/.gradle .gradle -name "*minecraft*.jar" -path "*1.21.11*" | grep -iv sources | xargs -I{} sh -c "unzip -l {} | grep -q net/minecraft/client/gui/components/AbstractWidget.class && echo {}" | head -1)
-          echo SIG-START
-          javap -p -cp "$J" net.minecraft.client.gui.components.AbstractWidget | grep -E "renderWidget|onClick|updateWidgetNarration|class "
-          javap -p -cp "$J" net.minecraft.client.gui.GuiGraphics | grep -E " fill\(| drawString\(| drawCenteredString\(| fillGradient\(| enableScissor"
-          javap -p -cp "$J" net.minecraft.client.input.MouseButtonEvent | grep -E "x\(|y\(|button"
-          echo SIG-END
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11
