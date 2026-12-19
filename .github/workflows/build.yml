@@ -15,27 +15,6 @@ jobs:
         with:
           gradle-version: '9.2.0'
       - run: gradle build --no-daemon
-      - name: Show mixin targets
-        run: |
-          J=$(find ~/.gradle .gradle -name '*minecraft*.jar' -path '*1.21.11*' | grep -iv sources | xargs -I{} sh -c 'unzip -l {} | grep -q net/minecraft/client/renderer/fog/FogRenderer.class && echo {}' | head -1)
-          echo "$J"
-          javap -p -cp "$J" net.minecraft.client.renderer.fog.FogRenderer | grep computeFogColor
-          javap -p -cp "$J" 'net.minecraft.client.multiplayer.ClientLevel$ClientLevelData' | grep DayTime
-          javap -p -cp "$J" net.minecraft.world.entity.Entity | grep isCurrentlyGlowing
-      - name: Field check
-        run: |
-          J=$(find ~/.gradle .gradle -name "*minecraft*.jar" -path "*1.21.11*" | grep -iv sources | xargs -I{} sh -c "unzip -l {} | grep -q net/minecraft/client/Minecraft.class && echo {}" | head -1)
-          echo CHK-START
-          javap -p -cp "$J" net.minecraft.client.Minecraft | grep rightClickDelay
-          unzip -l "$J" | grep -E "textures/(block/fire_[01]|misc/pumpkinblur|misc/underwater)\.png"
-          echo CHK-END
-      - name: Dispatcher check
-        run: |
-          J=$(find ~/.gradle .gradle -name "*minecraft*.jar" -path "*1.21.11*" | grep -iv sources | xargs -I{} sh -c "unzip -l {} | grep -q net/minecraft/client/renderer/entity/EntityRenderDispatcher.class && echo {}" | head -1)
-          echo CHK-START
-          javap -p -cp "$J" net.minecraft.client.renderer.entity.EntityRenderDispatcher | grep -i "shouldRender"
-          javap -p -cp "$J" net.minecraft.client.Options | grep -E "entityShadows\(|particles\(|cloudStatus\("
-          echo CHK-END
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11

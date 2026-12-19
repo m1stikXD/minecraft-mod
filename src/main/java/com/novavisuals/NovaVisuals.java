@@ -43,6 +43,7 @@ public class NovaVisuals implements ClientModInitializer {
                 (graphics, delta) -> SkyGrade.render(graphics));
         ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::invMove);
         ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::fastExp);
+        ClientTickEvents.START_CLIENT_TICK.register(Optimizer::tick);
         ClientTickEvents.END_CLIENT_TICK.register(NovaVisuals::tick);
 
         AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
