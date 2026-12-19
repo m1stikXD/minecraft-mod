@@ -23,11 +23,16 @@ public final class Config {
         for (Feature f : Feature.values()) {
             f.enabled = Boolean.parseBoolean(p.getProperty(f.name(), String.valueOf(f.enabled)));
         }
+        try {
+            SkyGrade.setIndex(Integer.parseInt(p.getProperty("SKY_INDEX", "0")));
+        } catch (NumberFormatException ignored) {
+        }
     }
 
     public static void save() {
         Properties p = new Properties();
         for (Feature f : Feature.values()) p.setProperty(f.name(), String.valueOf(f.enabled));
+        p.setProperty("SKY_INDEX", String.valueOf(SkyGrade.colorIndex));
         try (Writer w = Files.newBufferedWriter(FILE)) {
             p.store(w, "Nova Visuals");
         } catch (IOException ignored) {

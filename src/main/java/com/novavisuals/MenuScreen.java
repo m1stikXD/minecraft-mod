@@ -41,6 +41,11 @@ public class MenuScreen extends Screen {
             addRenderableWidget(new Card(cx + col * (cardW + gap), py + 34 + row * (cardH + gap), cardW, cardH, f));
             i++;
         }
+        if (selected == Feature.Category.SKY) {
+            for (int k = 0; k < SkyGrade.COLORS.length; k++) {
+                addRenderableWidget(new Swatch(cx + k * 24, py + 96, k));
+            }
+        }
     }
 
     @Override
@@ -48,6 +53,41 @@ public class MenuScreen extends Screen {
         if (needRebuild) {
             needRebuild = false;
             rebuildWidgets();
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        super.render(g, mx, my, delta);
+        String title = null, desc = null;
+        for (var child : children()) {
+            if (child instanceof Card c && c.isMouseOver(mx, my)) {
+                title = c.feature.title;
+                desc = c.feature.desc;
+                break;
+            }
+            if (child instanceof Swatch sw && sw.isMouseOver(mx, my)) {
+                title = SkyGrade.NAMES[sw.index];
+                desc = "Нажми, чтобы выбрать этот цвет неба и тумана.";
+                break;
+            }
+        }
+        if (title == null) return;
+        var lines = font.split(Component.literal(desc), 180);
+        int w = font.width(title);
+        for (var line : lines) w = Math.max(w, font.width(line));
+        w += 16;
+        int h = 14 + 12 + lines.size() * 10;
+        int x = mx + 12, y = my + 12;
+        if (x + w > width - 4) x = mx - w - 8;
+        if (y + h > height - 4) y = height - h - 4;
+        roundRect(g, x - 1, y - 1, w + 2, h + 2, 7, 0xFF3A3A50);
+        roundRect(g, x, y, w, h, 6, 0xF0101016);
+        g.drawString(font, title, x + 8, y + 7, ACCENT);
+        int ly = y + 21;
+        for (var line : lines) {
+            g.drawString(font, line, x + 8, ly, 0xFFD0D0DC);
+            ly += 10;
         }
     }
 
@@ -89,6 +129,9 @@ public class MenuScreen extends Screen {
 
             g.drawString(font, selected.title, x + SIDEBAR_W + 12, y + 14, 0xFFFFFFFF);
             g.fill(x + SIDEBAR_W + 12, y + 26, x + SIDEBAR_W + 12 + font.width(selected.title), y + 27, ACCENT);
+            if (selected == Feature.Category.SKY) {
+                g.drawString(font, "Цвет неба и тумана", x + SIDEBAR_W + 12, y + 80, 0xFF8A8A9C);
+            }
         }
 
         @Override
@@ -132,7 +175,7 @@ public class MenuScreen extends Screen {
     }
 
     private static final class Card extends AbstractWidget {
-        private final Feature feature;
+        final Feature feature;
 
         Card(int x, int y, int w, int h, Feature feature) {
             super(x, y, w, h, Component.literal(feature.title));
@@ -157,11 +200,35 @@ public class MenuScreen extends Screen {
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             feature.enabled = !feature.enabled;
-            if (feature.enabled && feature.category == Feature.Category.SKY) {
-                for (Feature other : Feature.values()) {
-                    if (other != feature && other.category == Feature.Category.SKY) other.enabled = false;
-                }
+            Config.save();
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class Swatch extends AbstractWidget {
+        final int index;
+
+        Swatch(int x, int y, int index) {
+            super(x, y, 18, 18, Component.literal(SkyGrade.NAMES[index]));
+            this.index = index;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+            boolean on = SkyGrade.colorIndex == index;
+            if (on || isHoveredOrFocused()) {
+                roundRect(g, getX() - 2, getY() - 2, 22, 22, 6, on ? 0xFFFFFFFF : 0x88FFFFFF);
             }
+            roundRect(g, getX(), getY(), 18, 18, 5, 0xFF000000 | SkyGrade.COLORS[index]);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            SkyGrade.setIndex(index);
+            Feature.SKY_COLOR.enabled = true;
             Config.save();
         }
 

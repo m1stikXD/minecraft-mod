@@ -32,12 +32,6 @@ public class NovaVisuals implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Config.load();
-        var self = FabricLoader.getInstance().getModContainer(ID).orElseThrow();
-        for (String[] pack : new String[][]{{"lowfire", "Nova: Low Fire"},
-                {"nopumpkin", "Nova: No Pumpkin Blur"}, {"clearwater", "Nova: Clear Underwater"}}) {
-            ResourceManagerHelper.registerBuiltinResourcePack(Identifier.fromNamespaceAndPath(ID, pack[0]),
-                    self, Component.literal(pack[1]), ResourcePackActivationType.NORMAL);
-        }
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.menu",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"))));
