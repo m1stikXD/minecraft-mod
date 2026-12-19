@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
@@ -30,6 +33,7 @@ public class NovaVisuals implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "hud"),
                 (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
 
+        ClientTickEvents.START_CLIENT_TICK.register(NovaVisuals::invMove);
         ClientTickEvents.END_CLIENT_TICK.register(NovaVisuals::tick);
 
         AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
@@ -42,6 +46,26 @@ public class NovaVisuals implements ClientModInitializer {
             }
             return InteractionResult.PASS;
         });
+    }
+
+    /** Ходьба с открытым инвентарём. Работает только в личном одиночном мире (не по сети, не при открытии для LAN). */
+    private static void invMove(Minecraft mc) {
+        if (!Feature.INV_MOVE.enabled || mc.player == null) return;
+        var server = mc.getSingleplayerServer();
+        if (server == null || server.isPublished()) return;
+        var screen = mc.screen;
+        boolean ok = screen instanceof MenuScreen
+                || (screen instanceof AbstractContainerScreen<?>
+                && !(screen instanceof AnvilScreen) && !(screen instanceof CreativeModeInventoryScreen));
+        if (!ok) return;
+        KeyMapping[] keys = {mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight,
+                mc.options.keyJump, mc.options.keyShift, mc.options.keySprint};
+        for (KeyMapping k : keys) {
+            InputConstants.Key bound = KeyBindingHelper.getBoundKeyOf(k);
+            if (bound.getType() == InputConstants.Type.KEYSYM) {
+                k.setDown(InputConstants.isKeyDown(mc.getWindow(), bound.getValue()));
+            }
+        }
     }
 
     private static void tick(Minecraft mc) {
