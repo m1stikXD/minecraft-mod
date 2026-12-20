@@ -23,6 +23,7 @@ public final class Config {
         for (Feature f : Feature.values()) {
             f.enabled = Boolean.parseBoolean(p.getProperty(f.name(), String.valueOf(f.enabled)));
         }
+        HudLayout.load(p);
         SoundSettings.load(p);
         try {
             SkyGrade.setIndex(Integer.parseInt(p.getProperty("SKY_INDEX", "0")));
@@ -33,6 +34,7 @@ public final class Config {
     public static void save() {
         Properties p = new Properties();
         for (Feature f : Feature.values()) p.setProperty(f.name(), String.valueOf(f.enabled));
+        HudLayout.save(p);
         SoundSettings.save(p);
         p.setProperty("SKY_INDEX", String.valueOf(SkyGrade.colorIndex));
         try (Writer w = Files.newBufferedWriter(FILE)) {

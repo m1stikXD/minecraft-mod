@@ -27,15 +27,19 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey;
+    private static KeyMapping menuKey, zoomKey;
     private static boolean wasOnGround = true;
 
     public NovaVisuals(IEventBus modBus, ModContainer container) {
         Config.load();
-        menuKey = new KeyMapping("key.novavisuals.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main")));
+        KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
+        menuKey = new KeyMapping("key.novavisuals.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat);
+        zoomKey = new KeyMapping("key.novavisuals.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, cat);
 
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(menuKey));
+        modBus.addListener((RegisterKeyMappingsEvent e) -> {
+            e.register(menuKey);
+            e.register(zoomKey);
+        });
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerBelowAll(Identifier.fromNamespaceAndPath(ID, "skygrade"),
                     (graphics, delta) -> SkyGrade.render(graphics));
@@ -99,6 +103,7 @@ public class NovaVisuals {
     }
 
     private static void tick(Minecraft mc) {
+        Zoom.tick(mc, zoomKey.isDown());
         PudgeHook.tick(mc);
         KillEffects.tick(mc);
         while (menuKey.consumeClick()) {

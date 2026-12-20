@@ -14,12 +14,34 @@ import java.util.Properties;
 
 /** Хит-звуки: отдельные настройки для обычного удара (индекс 0) и крита (индекс 1). */
 public final class SoundSettings {
-    public static final String[] NAMES = {"Хлопок", "Колокольчик", "Кристалл", "Дзынь", "Банджо",
+    private static final String[] BUILTIN = {"Хлопок", "Колокольчик", "Кристалл", "Дзынь", "Банджо",
             "Гитара", "Трезубец", "Щелчок", "Колокол", "Подбор"};
     private static final String[] IDS = {"entity.arrow.hit_player", "block.note_block.bell",
             "block.amethyst_block.chime", "entity.experience_orb.pickup", "block.note_block.banjo",
             "block.note_block.guitar", "item.trident.hit", "ui.button.click", "block.bell.use",
             "entity.item.pickup"};
+    private static int count() {
+        return BUILTIN.length + CustomSounds.names().size();
+    }
+
+    private static String nameAt(int idx) {
+        if (idx < BUILTIN.length) return BUILTIN[idx];
+        int c = idx - BUILTIN.length;
+        var custom = CustomSounds.names();
+        return c < custom.size() ? "★ " + custom.get(c) : "—";
+    }
+
+    private static Identifier idAt(int idx) {
+        if (idx < BUILTIN.length) return Identifier.withDefaultNamespace(IDS[idx]);
+        var custom = CustomSounds.names();
+        int c = Math.min(idx - BUILTIN.length, custom.size() - 1);
+        return Identifier.fromNamespaceAndPath("novavisuals", "custom_" + (c >= 0 ? custom.get(c) : "none"));
+    }
+
+    private static String keyAt(int idx) {
+        return idx < BUILTIN.length ? "b:" + idx : "c:" + nameAt(idx).substring(2);
+    }
+
     private static final float[] VOLUMES = {0.25f, 0.5f, 0.75f, 1.0f};
     private static final float[] PITCHES = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
 
@@ -32,7 +54,7 @@ public final class SoundSettings {
     }
 
     public static String soundName(boolean crit) {
-        return NAMES[sound[i(crit)]];
+        return nameAt(Math.min(sound[i(crit)], count() - 1));
     }
 
     public static String volumeName(boolean crit) {
@@ -44,7 +66,7 @@ public final class SoundSettings {
     }
 
     public static void cycleSound(boolean crit, int d) {
-        sound[i(crit)] = Math.floorMod(sound[i(crit)] + d, NAMES.length);
+        sound[i(crit)] = Math.floorMod(sound[i(crit)] + d, count());
         play(crit);
     }
 
@@ -60,7 +82,7 @@ public final class SoundSettings {
 
     public static void play(boolean crit) {
         int k = i(crit);
-        SoundEvent event = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(IDS[sound[k]]));
+        SoundEvent event = SoundEvent.createVariableRangeEvent(idAt(Math.min(sound[k], count() - 1)));
         Minecraft.getInstance().getSoundManager()
                 .play(SimpleSoundInstance.forUI(event, PITCHES[pitch[k]], VOLUMES[volume[k]]));
     }
@@ -77,7 +99,12 @@ public final class SoundSettings {
 
     public static void load(Properties p) {
         for (int k = 0; k < 2; k++) {
-            sound[k] = get(p, "SND_S" + k, sound[k], NAMES.length);
+            sound[k] = get(p, "SND_S" + k, sound[k], BUILTIN.length);
+            String key = p.getProperty("SND_K" + k, "");
+            if (key.startsWith("c:")) {
+                int at = CustomSounds.names().indexOf(key.substring(2));
+                if (at >= 0) sound[k] = BUILTIN.length + at;
+            }
             volume[k] = get(p, "SND_V" + k, volume[k], VOLUMES.length);
             pitch[k] = get(p, "SND_P" + k, pitch[k], PITCHES.length);
         }
@@ -85,7 +112,8 @@ public final class SoundSettings {
 
     public static void save(Properties p) {
         for (int k = 0; k < 2; k++) {
-            p.setProperty("SND_S" + k, String.valueOf(sound[k]));
+            p.setProperty("SND_S" + k, String.valueOf(Math.min(sound[k], BUILTIN.length - 1)));
+            p.setProperty("SND_K" + k, keyAt(Math.min(sound[k], count() - 1)));
             p.setProperty("SND_V" + k, String.valueOf(volume[k]));
             p.setProperty("SND_P" + k, String.valueOf(pitch[k]));
         }
