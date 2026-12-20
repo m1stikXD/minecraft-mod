@@ -1,0 +1,421 @@
+package nova.launcher;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/** Установка версии Minecraft (с Fabric и модом) и сборка команды запуска. */
+final class Game {
+    static final String MIN_VERSION = "1.16.5";
+    static final String MOD_VERSION = "1.21.11";
+    static final String MOD_URL =
+            "https://github.com/m1stikXD/minecraft-mod/releases/download/mod-1.21.11/novavisuals-1.21.11.jar";
+
+    private final Path root = Config.ROOT;
+    private final Consumer<String> log;
+
+    Game(Consumer<String> log) {
+        this.log = log;
+    }
+
+    static final class Spec {
+        JsonObject json;
+        String versionId;
+        String mc;
+        List<Path> classpath = new ArrayList<>();
+        Path nativesDir;
+        Path gameDir;
+        String assetsIndex;
+        String loggingArg = "";
+    }
+
+    // ---------- платформа ----------
+
+    static String os() {
+        String n = System.getProperty("os.name").toLowerCase();
+        return n.contains("win") ? "windows" : n.contains("mac") ? "osx" : "linux";
+    }
+
+    private static boolean is64() {
+        return System.getProperty("os.arch").contains("64");
+    }
+
+    private static boolean ruleMatches(JsonObject rule) {
+        if (rule.has("os")) {
+            JsonObject o = rule.getAsJsonObject("os");
+            if (o.has("name") && !o.get("name").getAsString().equals(os())) return false;
+            if (o.has("arch") && o.get("arch").getAsString().equals("x86") && is64()) return false;
+        }
+        if (rule.has("features")) {
+            for (var e : rule.getAsJsonObject("features").entrySet()) {
+                if (e.getValue().getAsBoolean()) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean allowed(JsonArray rules) {
+        if (rules == null || rules.isEmpty()) return true;
+        boolean ok = false;
+        for (JsonElement el : rules) {
+            JsonObject r = el.getAsJsonObject();
+            if (ruleMatches(r)) ok = r.get("action").getAsString().equals("allow");
+        }
+        return ok;
+    }
+
+    // ---------- версии ----------
+
+    private JsonObject manifest() throws Exception {
+        Path f = root.resolve("version_manifest.json");
+        try {
+            Http.download("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", f, null);
+            Files.delete(f);
+            Http.download("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", f, null);
+        } catch (Exception e) {
+            if (!Files.exists(f)) throw e;
+        }
+        return JsonParser.parseString(Files.readString(f)).getAsJsonObject();
+    }
+
+    /** Релизы от новых к старым, до MIN_VERSION включительно. */
+    List<String> releases() throws Exception {
+        List<String> out = new ArrayList<>();
+        for (JsonElement e : manifest().getAsJsonArray("versions")) {
+            JsonObject o = e.getAsJsonObject();
+            if (!o.get("type").getAsString().equals("release")) continue;
+            String id = o.get("id").getAsString();
+            out.add(id);
+            if (id.equals(MIN_VERSION)) break;
+        }
+        return out;
+    }
+
+    private JsonObject vanilla(String id) throws Exception {
+        Path f = root.resolve("versions").resolve(id).resolve(id + ".json");
+        if (!Files.exists(f)) {
+            String url = null;
+            for (JsonElement e : manifest().getAsJsonArray("versions")) {
+                JsonObject o = e.getAsJsonObject();
+                if (o.get("id").getAsString().equals(id)) url = o.get("url").getAsString();
+            }
+            if (url == null) throw new Exception("Версия не найдена: " + id);
+            Http.download(url, f, null);
+        }
+        return JsonParser.parseString(Files.readString(f)).getAsJsonObject();
+    }
+
+    private JsonObject fabricProfile(String mc) throws Exception {
+        JsonArray loaders = JsonParser.parseString(Http.get("https://meta.fabricmc.net/v2/versions/loader/" + mc))
+                .getAsJsonArray();
+        if (loaders.isEmpty()) throw new Exception("Для " + mc + " нет Fabric.");
+        String ver = null;
+        for (JsonElement e : loaders) {
+            JsonObject l = e.getAsJsonObject().getAsJsonObject("loader");
+            if (l.get("stable").getAsBoolean()) {
+                ver = l.get("version").getAsString();
+                break;
+            }
+        }
+        if (ver == null) ver = loaders.get(0).getAsJsonObject().getAsJsonObject("loader").get("version").getAsString();
+        String body = Http.get("https://meta.fabricmc.net/v2/versions/loader/" + mc + "/" + ver + "/profile/json");
+        JsonObject p = JsonParser.parseString(body).getAsJsonObject();
+        String id = p.get("id").getAsString();
+        Path f = root.resolve("versions").resolve(id).resolve(id + ".json");
+        Files.createDirectories(f.getParent());
+        Files.writeString(f, body);
+        return p;
+    }
+
+    private static JsonObject merge(JsonObject parent, JsonObject child) {
+        JsonObject r = parent.deepCopy();
+        for (var e : child.entrySet()) {
+            switch (e.getKey()) {
+                case "libraries" -> {
+                    JsonArray libs = new JsonArray();
+                    Set<String> seen = new HashSet<>();
+                    for (JsonArray src : new JsonArray[]{child.getAsJsonArray("libraries"), parent.getAsJsonArray("libraries")}) {
+                        for (JsonElement l : src) {
+                            String[] n = l.getAsJsonObject().get("name").getAsString().split(":");
+                            String key = n[0] + ":" + n[1] + (n.length > 3 ? ":" + n[3] : "");
+                            if (seen.add(key)) libs.add(l);
+                        }
+                    }
+                    r.add("libraries", libs);
+                }
+                case "arguments" -> {
+                    JsonObject args = new JsonObject();
+                    for (String k : new String[]{"jvm", "game"}) {
+                        JsonArray a = new JsonArray();
+                        if (parent.has("arguments") && parent.getAsJsonObject("arguments").has(k))
+                            a.addAll(parent.getAsJsonObject("arguments").getAsJsonArray(k));
+                        if (child.getAsJsonObject("arguments").has(k))
+                            a.addAll(child.getAsJsonObject("arguments").getAsJsonArray(k));
+                        args.add(k, a);
+                    }
+                    r.add("arguments", args);
+                }
+                default -> r.add(e.getKey(), e.getValue());
+            }
+        }
+        return r;
+    }
+
+    // ---------- установка ----------
+
+    Spec prepare(String mc, boolean fabric, boolean mod) throws Exception {
+        Spec s = new Spec();
+        s.mc = mc;
+        log.accept("Версия " + mc + (fabric ? " + Fabric" : ""));
+        JsonObject van = vanilla(mc);
+        JsonObject v = van;
+        s.versionId = mc;
+        if (fabric) {
+            JsonObject fp = fabricProfile(mc);
+            v = merge(van, fp);
+            s.versionId = fp.get("id").getAsString();
+        }
+        s.json = v;
+
+        Path clientJar = root.resolve("versions").resolve(mc).resolve(mc + ".jar");
+        JsonObject client = van.getAsJsonObject("downloads").getAsJsonObject("client");
+        log.accept("Скачиваю игру...");
+        Http.download(client.get("url").getAsString(), clientJar, client.get("sha1").getAsString());
+
+        s.nativesDir = root.resolve("natives").resolve(s.versionId);
+        Files.createDirectories(s.nativesDir);
+        log.accept("Скачиваю библиотеки...");
+        for (JsonElement el : v.getAsJsonArray("libraries")) addLibrary(s, el.getAsJsonObject());
+        s.classpath.add(clientJar);
+
+        downloadAssets(s, v);
+
+        if (v.has("logging")) {
+            JsonObject lc = v.getAsJsonObject("logging").getAsJsonObject("client");
+            JsonObject file = lc.getAsJsonObject("file");
+            Path lp = root.resolve("assets").resolve("log_configs").resolve(file.get("id").getAsString());
+            Http.download(file.get("url").getAsString(), lp, file.get("sha1").getAsString());
+            s.loggingArg = lc.get("argument").getAsString().replace("${path}", lp.toString());
+        }
+
+        s.gameDir = root.resolve("instances").resolve(mc + (fabric ? "-fabric" : "-vanilla"));
+        Files.createDirectories(s.gameDir);
+        if (fabric) installMods(s, mc, mod);
+        return s;
+    }
+
+    private void addLibrary(Spec s, JsonObject lib) throws Exception {
+        if (lib.has("rules") && !allowed(lib.getAsJsonArray("rules"))) return;
+        JsonObject dl = lib.has("downloads") ? lib.getAsJsonObject("downloads") : null;
+
+        if (lib.has("natives") && dl != null && dl.has("classifiers")) {
+            JsonObject nat = lib.getAsJsonObject("natives");
+            if (nat.has(os())) {
+                String cls = nat.get(os()).getAsString().replace("${arch}", is64() ? "64" : "32");
+                if (dl.getAsJsonObject("classifiers").has(cls)) {
+                    Path p = fetch(dl.getAsJsonObject("classifiers").getAsJsonObject(cls));
+                    List<String> exclude = new ArrayList<>();
+                    if (lib.has("extract") && lib.getAsJsonObject("extract").has("exclude"))
+                        for (JsonElement x : lib.getAsJsonObject("extract").getAsJsonArray("exclude")) exclude.add(x.getAsString());
+                    extract(p, s.nativesDir, exclude);
+                }
+            }
+        }
+        if (dl != null && dl.has("artifact")) {
+            s.classpath.add(fetch(dl.getAsJsonObject("artifact")));
+        } else if (dl == null) {
+            String[] n = lib.get("name").getAsString().split(":");
+            String path = n[0].replace('.', '/') + "/" + n[1] + "/" + n[2] + "/" + n[1] + "-" + n[2]
+                    + (n.length > 3 ? "-" + n[3] : "") + ".jar";
+            String base = lib.has("url") ? lib.get("url").getAsString() : "https://libraries.minecraft.net/";
+            if (!base.endsWith("/")) base += "/";
+            Path dest = root.resolve("libraries").resolve(path);
+            Http.download(base + path, dest, null);
+            s.classpath.add(dest);
+        }
+    }
+
+    private Path fetch(JsonObject art) throws Exception {
+        Path dest = root.resolve("libraries").resolve(art.get("path").getAsString());
+        Http.download(art.get("url").getAsString(), dest, art.has("sha1") ? art.get("sha1").getAsString() : null);
+        return dest;
+    }
+
+    private static void extract(Path jar, Path dir, List<String> exclude) throws Exception {
+        try (ZipFile zf = new ZipFile(jar.toFile())) {
+            var en = zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String name = e.getName();
+                if (e.isDirectory() || name.startsWith("META-INF")) continue;
+                boolean skip = false;
+                for (String x : exclude) if (name.startsWith(x)) skip = true;
+                if (skip) continue;
+                Path out = dir.resolve(name).normalize();
+                if (!out.startsWith(dir)) continue;
+                Files.createDirectories(out.getParent());
+                try (InputStream in = zf.getInputStream(e)) {
+                    Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    private void downloadAssets(Spec s, JsonObject v) throws Exception {
+        JsonObject ai = v.getAsJsonObject("assetIndex");
+        s.assetsIndex = ai.get("id").getAsString();
+        Path idx = root.resolve("assets").resolve("indexes").resolve(s.assetsIndex + ".json");
+        Http.download(ai.get("url").getAsString(), idx, ai.get("sha1").getAsString());
+        JsonObject objects = JsonParser.parseString(Files.readString(idx)).getAsJsonObject().getAsJsonObject("objects");
+        log.accept("Проверяю ресурсы игры (" + objects.size() + " файлов)...");
+        ExecutorService pool = Executors.newFixedThreadPool(16);
+        try {
+            List<Future<?>> fs = new ArrayList<>();
+            for (var e : objects.entrySet()) {
+                String hash = e.getValue().getAsJsonObject().get("hash").getAsString();
+                String h2 = hash.substring(0, 2);
+                Path dest = root.resolve("assets").resolve("objects").resolve(h2).resolve(hash);
+                fs.add(pool.submit(() -> {
+                    Http.download("https://resources.download.minecraft.net/" + h2 + "/" + hash, dest, null);
+                    return null;
+                }));
+            }
+            int done = 0;
+            for (Future<?> f : fs) {
+                f.get();
+                if (++done % 500 == 0) log.accept("Ресурсы: " + done + " / " + fs.size());
+            }
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private void installMods(Spec s, String mc, boolean mod) throws Exception {
+        Path mods = s.gameDir.resolve("mods");
+        Files.createDirectories(mods);
+        log.accept("Ставлю Fabric API...");
+        try {
+            String url = "https://api.modrinth.com/v2/project/fabric-api/version?game_versions="
+                    + Http.enc("[\"" + mc + "\"]") + "&loaders=" + Http.enc("[\"fabric\"]");
+            JsonArray vs = JsonParser.parseString(Http.get(url)).getAsJsonArray();
+            if (vs.isEmpty()) {
+                log.accept("Fabric API для " + mc + " не найден.");
+            } else {
+                JsonObject file = null;
+                for (JsonElement f : vs.get(0).getAsJsonObject().getAsJsonArray("files")) {
+                    JsonObject o = f.getAsJsonObject();
+                    if (file == null || o.get("primary").getAsBoolean()) file = o;
+                }
+                String name = file.get("filename").getAsString();
+                try (var st = Files.list(mods)) {
+                    for (Path p : (Iterable<Path>) st::iterator) {
+                        String fn = p.getFileName().toString();
+                        if (fn.startsWith("fabric-api-") && !fn.equals(name)) Files.delete(p);
+                    }
+                }
+                Http.download(file.get("url").getAsString(), mods.resolve(name),
+                        file.getAsJsonObject("hashes").get("sha1").getAsString());
+            }
+        } catch (Exception e) {
+            log.accept("Не удалось поставить Fabric API: " + e.getMessage());
+        }
+        Path novaJar = mods.resolve("novavisuals.jar");
+        if (mod && mc.equals(MOD_VERSION)) {
+            log.accept("Ставлю мод Nova Visuals...");
+            Files.deleteIfExists(novaJar);
+            Http.download(MOD_URL, novaJar, null);
+        } else {
+            Files.deleteIfExists(novaJar);
+        }
+    }
+
+    // ---------- запуск ----------
+
+    List<String> command(Spec s, Config.Account acc, int ramMb, String javaPath) {
+        JsonObject v = s.json;
+        List<String> cp = new ArrayList<>();
+        for (Path p : s.classpath) cp.add(p.toString());
+
+        Map<String, String> vars = new HashMap<>();
+        vars.put("auth_player_name", acc.name);
+        vars.put("auth_uuid", acc.uuid);
+        vars.put("auth_access_token", acc.mcToken);
+        vars.put("auth_xuid", "");
+        vars.put("clientid", "");
+        vars.put("user_type", "msa");
+        vars.put("user_properties", "{}");
+        vars.put("version_name", s.versionId);
+        vars.put("version_type", "release");
+        vars.put("game_directory", s.gameDir.toString());
+        vars.put("assets_root", root.resolve("assets").toString());
+        vars.put("assets_index_name", s.assetsIndex);
+        vars.put("natives_directory", s.nativesDir.toString());
+        vars.put("library_directory", root.resolve("libraries").toString());
+        vars.put("classpath_separator", File.pathSeparator);
+        vars.put("launcher_name", "NovaLauncher");
+        vars.put("launcher_version", "0.1");
+        vars.put("classpath", String.join(File.pathSeparator, cp));
+
+        List<String> cmd = new ArrayList<>();
+        String java = javaPath == null || javaPath.isBlank()
+                ? Path.of(System.getProperty("java.home"), "bin", os().equals("windows") ? "java.exe" : "java").toString()
+                : javaPath;
+        cmd.add(java);
+        cmd.add("-Xmx" + ramMb + "M");
+        if (os().equals("osx")) cmd.add("-XstartOnFirstThread");
+        if (!s.loggingArg.isEmpty()) cmd.add(s.loggingArg);
+
+        JsonObject args = v.getAsJsonObject("arguments");
+        List<String> jvm = args != null && args.has("jvm") ? expand(args.getAsJsonArray("jvm"), vars) : new ArrayList<>();
+        if (jvm.isEmpty()) {
+            jvm.add("-Djava.library.path=" + s.nativesDir);
+            jvm.add("-cp");
+            jvm.add(vars.get("classpath"));
+        }
+        cmd.addAll(jvm);
+        cmd.add(v.get("mainClass").getAsString());
+        if (args != null && args.has("game")) cmd.addAll(expand(args.getAsJsonArray("game"), vars));
+        else for (String a : v.get("minecraftArguments").getAsString().split(" ")) cmd.add(subst(a, vars));
+        return cmd;
+    }
+
+    private static List<String> expand(JsonArray arr, Map<String, String> vars) {
+        List<String> out = new ArrayList<>();
+        for (JsonElement el : arr) {
+            if (el.isJsonPrimitive()) {
+                out.add(subst(el.getAsString(), vars));
+                continue;
+            }
+            JsonObject o = el.getAsJsonObject();
+            if (o.has("rules") && !allowed(o.getAsJsonArray("rules"))) continue;
+            JsonElement val = o.get("value");
+            if (val.isJsonArray()) for (JsonElement x : val.getAsJsonArray()) out.add(subst(x.getAsString(), vars));
+            else out.add(subst(val.getAsString(), vars));
+        }
+        return out;
+    }
+
+    private static String subst(String s, Map<String, String> vars) {
+        for (var e : vars.entrySet()) s = s.replace("${" + e.getKey() + "}", e.getValue());
+        return s;
+    }
+}
