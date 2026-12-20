@@ -93,7 +93,7 @@ public class MenuScreen extends Screen {
             int ay = y0 + 122 + cardH + 8;
             addRenderableWidget(new Action(cx, ay, cardW, 22, "Папка со звуками",
                     "Открывает папку для своих звуков. Положи туда файлы .ogg, затем нажми «Применить звуки».",
-                    () -> net.minecraft.Util.getPlatform().openPath(CustomSounds.folder())));
+                    () -> net.minecraft.util.Util.getPlatform().openPath(CustomSounds.folder())));
             addRenderableWidget(new Action(cx + cardW + gap, ay, cardW, 22, "Применить звуки",
                     "Подключает файлы из папки: создаёт ресурспак NovaSounds, включает его и перезагружает ресурсы. Свои звуки появятся в списке звуков со звёздочкой.",
                     MenuScreen::applySounds));
