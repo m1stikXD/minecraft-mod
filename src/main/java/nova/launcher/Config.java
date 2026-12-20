@@ -13,6 +13,19 @@ final class Config {
     private static final Path FILE = ROOT.resolve("config.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    static final class Profile {
+        String name = "";
+        String version = "";
+        String loader = "fabric";
+        boolean mod = true;
+        int ramMb = 4096;
+
+        @Override
+        public String toString() {
+            return name + (name.equals(Main.cfg.profile) ? "  ★" : "") + "  (" + version + ", " + loader + ")";
+        }
+    }
+
     static final class Account {
         String name = "";
         String uuid = "";
@@ -34,6 +47,8 @@ final class Config {
     String curseKey = "";
     boolean mod = true;
     boolean autoUpdate = true;
+    String profile = "";
+    List<Profile> profiles = new ArrayList<>();
     String theme = "dark";
     int accent = 0;
     int active = -1;

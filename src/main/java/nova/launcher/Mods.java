@@ -29,6 +29,37 @@ final class Mods {
         else installModrinth(h.id(), mc, loader, mods, log, new HashSet<>(), 0);
     }
 
+    // ---------- ресурспаки и шейдеры (Modrinth) ----------
+
+    static List<Hit> searchPacks(String q, String mc, String type) throws Exception {
+        String facets = "[[\"project_type:" + type + "\"],[\"versions:" + mc + "\"]]";
+        JsonObject r = Http.getJson("https://api.modrinth.com/v2/search?limit=25&query=" + Http.enc(q)
+                + "&facets=" + Http.enc(facets));
+        List<Hit> out = new ArrayList<>();
+        for (JsonElement e : r.getAsJsonArray("hits")) {
+            JsonObject o = e.getAsJsonObject();
+            out.add(new Hit("Modrinth", o.get("project_id").getAsString(), o.get("title").getAsString(),
+                    o.get("description").getAsString(), "https://modrinth.com/" + type + "/" + o.get("slug").getAsString()));
+        }
+        return out;
+    }
+
+    static void installPack(Hit h, String mc, Path dir, Consumer<String> log) throws Exception {
+        Files.createDirectories(dir);
+        JsonArray vs = JsonParser.parseString(Http.get("https://api.modrinth.com/v2/project/" + h.id()
+                + "/version?game_versions=" + Http.enc("[\"" + mc + "\"]"))).getAsJsonArray();
+        if (vs.isEmpty()) throw new IOException("Нет версии для " + mc + ".");
+        JsonObject file = null;
+        for (JsonElement f : vs.get(0).getAsJsonObject().getAsJsonArray("files")) {
+            JsonObject o = f.getAsJsonObject();
+            if (file == null || o.get("primary").getAsBoolean()) file = o;
+        }
+        String name = file.get("filename").getAsString();
+        log.accept("Скачиваю " + name + "...");
+        Http.download(file.get("url").getAsString(), dir.resolve(name), file.getAsJsonObject("hashes").get("sha1").getAsString());
+        log.accept("Готово: " + name);
+    }
+
     // ---------- Modrinth ----------
 
     private static List<Hit> searchModrinth(String q, String mc, String loader) throws Exception {

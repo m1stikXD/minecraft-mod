@@ -34,7 +34,12 @@ final class Game {
     static final String MOD_URL_NEOFORGE =
             "https://github.com/m1stikXD/minecraft-mod/releases/download/mod-1.21.11-neoforge/novavisuals-1.21.11-neoforge.jar";
 
+    /** Имя выбранной сборки; пусто — стандартная папка «версия-загрузчик». */
+    static volatile String profileName = "";
+
     static Path instanceDir(String mc, String loader) {
+        if (profileName != null && !profileName.isBlank())
+            return Config.ROOT.resolve("instances").resolve("p-" + profileName.trim().replaceAll("[^\\p{L}\\p{N}_-]", "_"));
         return Config.ROOT.resolve("instances").resolve(mc + "-" + loader);
     }
 

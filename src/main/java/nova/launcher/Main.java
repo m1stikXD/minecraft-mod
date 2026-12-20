@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class Main {
-    private static Color BG, SIDE, CARD, INPUT, MUTED, ACCENT;
+    static Color BG, SIDE, CARD, INPUT, MUTED, ACCENT;
 
     /** Цвета как у неба в моде. */
     private static final int[] PALETTE = {0x8B5CF6, 0xF472B6, 0xEF4444, 0xF59E0B, 0xFACC15,
@@ -28,24 +28,25 @@ public final class Main {
     private static String prevLog = "";
     private static Rectangle prevBounds;
 
-    private static final Config cfg = Config.load();
+    static final Config cfg = Config.load();
 
-    private static JFrame frame;
+    static JFrame frame;
     private static CardLayout pages;
     private static JPanel pageHost;
     private static JComboBox<String> accountBox;
     private static DefaultListModel<String> accountModel;
     private static JList<String> accountList;
-    private static JComboBox<String> versionBox;
-    private static JComboBox<String> loaderBox;
-    private static final String[] LOADERS = {"vanilla", "fabric", "neoforge"};
-    private static JCheckBox modCheck;
-    private static JSpinner ramSpin;
+    static JComboBox<String> versionBox;
+    static JComboBox<String> loaderBox;
+    static final String[] LOADERS = {"vanilla", "fabric", "neoforge"};
+    static JCheckBox modCheck;
+    static JSpinner ramSpin;
     private static JButton playBtn;
     private static JTextArea logArea;
     private static boolean loading;
 
     public static void main(String[] args) {
+        Game.profileName = cfg.profile;
         applyTheme();
         SwingUtilities.invokeLater(() -> build("play", true));
         new Thread(Updater::cleanup, "cleanup").start();
@@ -53,7 +54,7 @@ public final class Main {
     }
 
     /** Проверка обновления лаунчера. manual=true: сообщить и «обновлений нет». */
-    private static void checkUpdate(boolean manual) {
+    static void checkUpdate(boolean manual) {
         new Thread(() -> {
             com.google.gson.JsonObject rel = Updater.check();
             if (rel == null) {
@@ -119,7 +120,7 @@ public final class Main {
         old.dispose();
     }
 
-    private static void log(String s) {
+    static void log(String s) {
         SwingUtilities.invokeLater(() -> {
             logArea.append(s + "\n");
             logArea.setCaretPosition(logArea.getDocument().getLength());
@@ -127,7 +128,7 @@ public final class Main {
     }
 
     /** Скруглённая карточка. */
-    private static final class Round extends JPanel {
+    static final class Round extends JPanel {
         private final int arc;
         private final Color fill;
 
@@ -271,14 +272,14 @@ public final class Main {
         }
     }
 
-    private static JLabel title(String text) {
+    static JLabel title(String text) {
         JLabel l = new JLabel(text);
         l.setFont(l.getFont().deriveFont(Font.BOLD, 20f));
         l.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
         return l;
     }
 
-    private static JLabel muted(String text) {
+    static JLabel muted(String text) {
         JLabel l = new JLabel(text);
         l.setForeground(MUTED);
         return l;
@@ -301,7 +302,7 @@ public final class Main {
         JLabel sub = muted("launcher");
         side.add(logo);
         side.add(sub);
-        side.add(Box.createVerticalStrut(24));
+        side.add(Box.createVerticalStrut(14));
 
         pages = new CardLayout();
         pageHost = new JPanel(pages);
@@ -310,23 +311,42 @@ public final class Main {
         pageHost.add(accountsPage(), "accounts");
         pageHost.add(modsPage(), "mods");
         pageHost.add(settingsPage(), "settings");
+        pageHost.add(Extra.profilesPage(), "profiles");
+        pageHost.add(Extra.packsPage(), "packs");
+        pageHost.add(Extra.skinsPage(), "skins");
+        pageHost.add(Extra.shotsPage(), "shots");
+        pageHost.add(Extra.newsPage(), "news");
+        pageHost.add(Extra.diagPage(), "diag");
+        pageHost.add(Extra.aboutPage(), "about");
         transparent(pageHost);
 
         ButtonGroup group = new ButtonGroup();
-        String[][] nav = {{"Играть", "play"}, {"Моды", "mods"}, {"Аккаунты", "accounts"}, {"Настройки", "settings"}};
+        String[][] nav = {{"Играть", "play"}, {"Сборки", "profiles"}, {"Моды", "mods"}, {"Ресурсы и шейдеры", "packs"},
+                {"Аккаунты", "accounts"}, {"Скины", "skins"}, {"Скриншоты", "shots"}, {"Новости", "news"},
+                {"Диагностика", "diag"}, {"Настройки", "settings"}, {"О лаунчере", "about"}};
+        JPanel navBox = new JPanel();
+        navBox.setOpaque(false);
+        navBox.setLayout(new BoxLayout(navBox, BoxLayout.Y_AXIS));
         for (String[] n : nav) {
             JToggleButton b = new JToggleButton(n[0]);
             b.putClientProperty("JButton.buttonType", "toolBarButton");
             b.setAlignmentX(Component.LEFT_ALIGNMENT);
             b.setHorizontalAlignment(SwingConstants.LEFT);
-            b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-            b.setFont(b.getFont().deriveFont(Font.BOLD, 14f));
+            b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+            b.setFont(b.getFont().deriveFont(Font.BOLD, 13f));
             b.addActionListener(e -> pages.show(pageHost, n[1]));
             group.add(b);
-            side.add(b);
-            side.add(Box.createVerticalStrut(4));
+            navBox.add(b);
+            navBox.add(Box.createVerticalStrut(2));
             if (n[1].equals(start)) b.setSelected(true);
         }
+        JScrollPane navScroll = new JScrollPane(navBox, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        navScroll.setBorder(BorderFactory.createEmptyBorder());
+        navScroll.setOpaque(false);
+        navScroll.getViewport().setOpaque(false);
+        navScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        side.add(navScroll);
 
         pages.show(pageHost, start);
         Eye eye = new Eye();
@@ -773,7 +793,7 @@ public final class Main {
         }
     }
 
-    private static void openBrowser(String url) {
+    static void openBrowser(String url) {
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
                 Desktop.getDesktop().browse(URI.create(url));
