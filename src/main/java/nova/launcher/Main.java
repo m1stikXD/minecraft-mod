@@ -122,7 +122,7 @@ public final class Main {
 
     /** Глаз из символов кода: зрачок следит за курсором, моргает, потом остаётся фоном. */
     private static final class Eye extends JComponent {
-        static final float BACK_ALPHA = 0.22f;
+        static final float BACK_ALPHA = 0.30f;
         private static final String CODE = "{}()[];<>/=+*#&|!?:0123456789";
         private static final String OUTLINE = "/\\|-_~=";
         private static final int CW = 9, CH = 14;
@@ -280,6 +280,7 @@ public final class Main {
         pageHost.add(accountsPage(), "accounts");
         pageHost.add(modsPage(), "mods");
         pageHost.add(settingsPage(), "settings");
+        transparent(pageHost);
 
         ButtonGroup group = new ButtonGroup();
         String[][] nav = {{"Играть", "play"}, {"Моды", "mods"}, {"Аккаунты", "accounts"}, {"Настройки", "settings"}};
@@ -705,6 +706,16 @@ public final class Main {
                 log("Ошибка входа: " + e.getMessage());
             }
         }, "login-ms").start();
+    }
+
+    /** Делает фоновые панели прозрачными, чтобы сквозь них был виден глаз (карточки остаются полупрозрачными). */
+    private static void transparent(Container c) {
+        for (Component ch : c.getComponents()) {
+            if (ch instanceof JPanel || ch instanceof JScrollPane || ch instanceof JViewport) {
+                if (!(ch instanceof Round)) ((JComponent) ch).setOpaque(false);
+            }
+            if (ch instanceof Container) transparent((Container) ch);
+        }
     }
 
     private static void openBrowser(String url) {
