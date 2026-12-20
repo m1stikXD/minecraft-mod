@@ -88,9 +88,9 @@ final class Game {
     private JsonObject manifest() throws Exception {
         Path f = root.resolve("version_manifest.json");
         try {
-            Http.download("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", f, null);
-            Files.delete(f);
-            Http.download("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", f, null);
+            String body = Http.get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+            Files.createDirectories(root);
+            Files.writeString(f, body);
         } catch (Exception e) {
             if (!Files.exists(f)) throw e;
         }
