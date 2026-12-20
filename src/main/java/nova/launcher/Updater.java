@@ -58,6 +58,21 @@ final class Updater {
         return dir != null && Files.exists(dir.resolve("NovaLauncher.exe")) ? dir : null;
     }
 
+    /** Удаляет остатки обновления (архив, распакованную папку, скрипт). Вызывается при старте. */
+    static void cleanup() {
+        Path work = Config.ROOT.resolve("update");
+        if (!Files.exists(work)) return;
+        try (java.util.stream.Stream<Path> w = Files.walk(work)) {
+            w.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {
+                try {
+                    Files.deleteIfExists(f);
+                } catch (Exception ignored) {
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
     static boolean canSelfUpdate() {
         return Game.os().equals("windows") && appDir() != null;
     }
@@ -74,13 +89,22 @@ final class Updater {
         Http.download(url, zip, null);
         Path app = appDir();
         Path bat = work.resolve("update.bat");
+        Path x = work.resolve("x");
         String s = "@echo off\r\n"
                 + "ping -n 4 127.0.0.1 >nul\r\n"
-                + "rmdir /s /q \"" + work.resolve("x") + "\" 2>nul\r\n"
-                + "powershell -NoProfile -Command \"Expand-Archive -Force -LiteralPath '" + zip + "' -DestinationPath '"
-                + work.resolve("x") + "'\"\r\n"
-                + "xcopy /E /Y /I /Q \"" + work.resolve("x").resolve("NovaLauncher") + "\\*\" \"" + app + "\\\" >nul\r\n"
-                + "start \"\" \"" + app.resolve("NovaLauncher.exe") + "\"\r\n";
+                + "rmdir /s /q \"" + x + "\" 2>nul\r\n"
+                + "powershell -NoProfile -Command \"Expand-Archive -Force -LiteralPath '" + zip + "' -DestinationPath '" + x + "'\"\r\n"
+                + "if not exist \"" + x.resolve("NovaLauncher").resolve("NovaLauncher.exe") + "\" goto fail\r\n"
+                // старая версия: убираем её библиотеки и рантайм, потом кладём новые
+                + "rmdir /s /q \"" + app.resolve("app") + "\" 2>nul\r\n"
+                + "rmdir /s /q \"" + app.resolve("runtime") + "\" 2>nul\r\n"
+                + "xcopy /E /Y /I /Q \"" + x.resolve("NovaLauncher") + "\\*\" \"" + app + "\\\" >nul\r\n"
+                + ":fail\r\n"
+                // архив и временные файлы больше не нужны
+                + "rmdir /s /q \"" + x + "\" 2>nul\r\n"
+                + "del /f /q \"" + zip + "\" 2>nul\r\n"
+                + "start \"\" \"" + app.resolve("NovaLauncher.exe") + "\"\r\n"
+                + "(goto) 2>nul & del /f /q \"%~f0\"\r\n";
         Files.writeString(bat, s);
         log.accept("Перезапускаю лаунчер для обновления...");
         new ProcessBuilder("cmd", "/c", "start", "\"\"", "/min", bat.toString()).start();

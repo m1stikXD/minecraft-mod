@@ -48,6 +48,7 @@ public final class Main {
     public static void main(String[] args) {
         applyTheme();
         SwingUtilities.invokeLater(() -> build("play", true));
+        new Thread(Updater::cleanup, "cleanup").start();
         if (cfg.autoUpdate) checkUpdate(false);
     }
 
