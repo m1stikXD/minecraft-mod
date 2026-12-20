@@ -33,7 +33,7 @@ jobs:
         run: gradle dist --no-daemon
       - name: Make app with bundled Java
         run: |
-          jpackage --type app-image --name NovaLauncher --app-version 0.1.0 \
+          jpackage --type app-image --name NovaLauncher --app-version 1.0.0 \
             --input build/dist --main-jar NovaLauncher.jar --main-class nova.launcher.Main \
             --dest build/pkg --java-options "-Dfile.encoding=UTF-8" \
             --add-modules java.desktop,java.logging,java.net.http,jdk.httpserver,java.prefs,java.management,java.naming,jdk.unsupported
