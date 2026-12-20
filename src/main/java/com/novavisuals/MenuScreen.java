@@ -196,11 +196,13 @@ public class MenuScreen extends Screen {
             return mx >= clipX1 && mx < clipX2 && my >= clipY1 && my < clipY2;
         }
 
+        protected abstract void draw(GuiGraphics g, int mx, int my, float delta);
+
         @Override
-        public void render(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             if (getY() + getHeight() < clipY1 || getY() > clipY2) return;
             g.enableScissor(clipX1, clipY1, clipX2, clipY2);
-            super.render(g, mx, my, delta);
+            draw(g, mx, my, delta);
             g.disableScissor();
         }
 
@@ -286,7 +288,7 @@ public class MenuScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
             var font = Minecraft.getInstance().font;
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (feature.enabled) roundRect(g, x - 1, y - 1, w + 2, h + 2, 7, 0x88B070FF);
@@ -322,7 +324,7 @@ public class MenuScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
             boolean on = SkyGrade.colorIndex == index;
             if (on || isHoveredOrFocused()) {
                 roundRect(g, getX() - 2, getY() - 2, 22, 22, 6, on ? 0xFFFFFFFF : 0x88FFFFFF);
@@ -356,7 +358,7 @@ public class MenuScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
             var font = Minecraft.getInstance().font;
             roundRect(g, getX(), getY(), getWidth(), getHeight(), 6, isHoveredOrFocused() ? 0xFF262634 : 0xFF1B1B26);
             g.drawString(font, label, getX() + 8, getY() + (getHeight() - 8) / 2, 0xFF8A8A9C);
