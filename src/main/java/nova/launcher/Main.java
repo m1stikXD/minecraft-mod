@@ -702,7 +702,53 @@ public final class Main {
         }, "login-ms").start();
     }
 
+    private static void openBrowser(String url) {
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+                Desktop.getDesktop().browse(URI.create(url));
+            else log("Открой эту ссылку в браузере:\n" + url);
+        } catch (Exception ex) {
+            log("Открой эту ссылку в браузере:\n" + url);
+        }
+    }
+
     private static void addEly() {
+        String[] opts = {"Через сайт Ely.by", "Логин и пароль", "Отмена"};
+        int c = JOptionPane.showOptionDialog(frame, "Как войти в Ely.by?", "Вход через Ely.by",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+        if (c == 0) addElyBrowser();
+        else if (c == 1) addElyPassword();
+    }
+
+    private static void addElyBrowser() {
+        if (cfg.elyClientId.isEmpty() || cfg.elySecret.isEmpty()) {
+            JTextField id = new JTextField(cfg.elyClientId, 28);
+            JTextField sec = new JTextField(cfg.elySecret, 28);
+            JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
+            p.add(new JLabel("<html>Один раз создай приложение на account.ely.by/dev/applications<br>"
+                    + "(тип «Веб-приложение»), Redirect URI: <b>" + Ely.REDIRECT + "</b></html>"));
+            p.add(new JLabel("Client ID"));
+            p.add(id);
+            p.add(new JLabel("Client Secret"));
+            p.add(sec);
+            if (JOptionPane.showConfirmDialog(frame, p, "Приложение Ely.by", JOptionPane.OK_CANCEL_OPTION)
+                    != JOptionPane.OK_OPTION) return;
+            cfg.elyClientId = id.getText().trim();
+            cfg.elySecret = sec.getText().trim();
+            if (cfg.elyClientId.isEmpty() || cfg.elySecret.isEmpty()) return;
+            cfg.save();
+        }
+        log("Открываю сайт Ely.by для входа...");
+        new Thread(() -> {
+            try {
+                saveNewAccount(Ely.loginBrowser(cfg.elyClientId, cfg.elySecret, Main::openBrowser));
+            } catch (Exception e) {
+                log("Ошибка входа: " + e.getMessage());
+            }
+        }, "login-ely-web").start();
+    }
+
+    private static void addElyPassword() {
         JTextField user = new JTextField(24);
         JPasswordField pass = new JPasswordField(24);
         JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
@@ -757,7 +803,7 @@ public final class Main {
                 Game game = new Game(Main::log);
                 Path authlib = null;
                 if (acc.type.equals("ely")) {
-                    Ely.refresh(acc);
+                    Ely.refresh(acc, cfg.elyClientId, cfg.elySecret);
                     authlib = game.ensureAuthlib();
                 } else {
                     Auth.ensureFresh(cfg.msaClientId, acc);

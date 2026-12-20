@@ -24,6 +24,8 @@ final class Config {
     }
 
     String msaClientId = System.getenv("NOVA_MSA_CLIENT_ID") == null ? "" : System.getenv("NOVA_MSA_CLIENT_ID");
+    String elyClientId = "";
+    String elySecret = "";
     int ramMb = 4096;
     String javaPath = "";
     String version = "";
