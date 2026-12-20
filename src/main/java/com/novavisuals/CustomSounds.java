@@ -80,8 +80,8 @@ public final class CustomSounds {
         Files.writeString(pack.resolve("assets").resolve("novavisuals").resolve("sounds.json"), json.toString(),
                 StandardCharsets.UTF_8);
         Files.writeString(pack.resolve("pack.mcmeta"),
-                "{\"pack\":{\"description\":\"Nova Visuals: свои звуки\",\"pack_format\":75,"
-                        + "\"supported_formats\":[34,99]}}", StandardCharsets.UTF_8);
+                "{\"pack\":{\"description\":\"Nova Visuals: свои звуки\","
+                        + "\"min_format\":65,\"max_format\":9999}}", StandardCharsets.UTF_8);
 
         mc.execute(() -> {
             PackRepository repo = mc.getResourcePackRepository();
