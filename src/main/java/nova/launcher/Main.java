@@ -307,7 +307,12 @@ public final class Main {
             public void layoutContainer(Container p) {
                 for (Component c : p.getComponents()) c.setBounds(0, 0, p.getWidth(), p.getHeight());
             }
-        });
+        }) {
+            @Override
+            public boolean isOptimizedDrawingEnabled() {
+                return false; // дети перекрываются: глаз не должен перерисовываться поверх страниц
+            }
+        };
         center.add(pageHost); // первым: рисуется сверху
         center.add(eye);      // последним: задний план
         frame.add(side, BorderLayout.WEST);
