@@ -26,15 +26,17 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals implements ClientModInitializer {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey;
+    private static KeyMapping menuKey, zoomKey;
     private static boolean wasOnGround = true;
 
     @Override
     public void onInitializeClient() {
         Config.load();
+        KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.menu",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"))));
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.zoom",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, cat));
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "hud"),
                 (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
@@ -96,6 +98,7 @@ public class NovaVisuals implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
+        Zoom.tick(mc, zoomKey.isDown());
         PudgeHook.tick(mc);
         KillEffects.tick(mc);
         while (menuKey.consumeClick()) {

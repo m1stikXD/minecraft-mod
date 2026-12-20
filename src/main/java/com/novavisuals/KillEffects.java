@@ -22,6 +22,7 @@ public final class KillEffects {
     private static final class Anim {
         final int type, duration;
         final double x, y, z, height;
+        double dx, dz, rx, rz; // направление от жертвы к игроку и «право» относительно него
         int age;
 
         Anim(int type, int duration, LivingEntity t) {
@@ -31,6 +32,17 @@ public final class KillEffects {
             this.y = t.getY();
             this.z = t.getZ();
             this.height = t.getBbHeight();
+            var p = Minecraft.getInstance().player;
+            if (p != null) {
+                double ddx = p.getX() - x, ddz = p.getZ() - z, len = Math.max(1e-4, Math.hypot(ddx, ddz));
+                dx = ddx / len;
+                dz = ddz / len;
+            } else {
+                dx = 0;
+                dz = 1;
+            }
+            rx = -dz;
+            rz = dx;
         }
     }
 
@@ -92,6 +104,35 @@ public final class KillEffects {
                                 a.x + Math.cos(ang) * 0.4, cy, a.z + Math.sin(ang) * 0.4, 0, 0, 0);
                     }
                 }
+                case 4 -> { // крылья
+                    if (a.age % 2 == 0) {
+                        double flap = 0.75 + 0.25 * Math.sin(a.age * 0.45);
+                        for (int side = -1; side <= 1; side += 2) {
+                            for (int i = 0; i <= 9; i++) {
+                                double u = i / 9.0;
+                                double lat = side * (0.25 + u * 1.2 * flap);
+                                double up = a.height * 0.55 + Math.sin(u * Math.PI) * 0.75 - u * 0.35;
+                                level.addAlwaysVisibleParticle(ParticleTypes.END_ROD,
+                                        a.x + a.rx * lat - a.dx * 0.3, a.y + up, a.z + a.rz * lat - a.dz * 0.3, 0, 0, 0);
+                            }
+                        }
+                    }
+                }
+                case 5 -> { // торнадо
+                    for (int k = 0; k < 7; k++) {
+                        double ang = a.age * 0.7 + k * 0.9;
+                        double r = 0.25 + k * 0.16 * Math.min(1, a.age / 8.0);
+                        level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, a.x + Math.cos(ang) * r,
+                                a.y + k * 0.35 + a.age * 0.03, a.z + Math.sin(ang) * r, 0, 0.02, 0);
+                    }
+                }
+                case 7 -> { // сакура
+                    for (int k = 0; k < 3; k++) {
+                        level.addAlwaysVisibleParticle(ParticleTypes.CHERRY_LEAVES,
+                                a.x + (Math.random() - 0.5) * 3, a.y + 2.5 + Math.random() * 1.2,
+                                a.z + (Math.random() - 0.5) * 3, 0, -0.02, 0);
+                    }
+                }
                 default -> {
                 }
             }
@@ -102,6 +143,8 @@ public final class KillEffects {
     public static boolean anyEnabled() {
         return Feature.KILL_NOTICE.enabled || Feature.KILL_SOUL.enabled || Feature.KILL_LIGHTNING.enabled || Feature.KILL_FIREWORK.enabled
                 || Feature.KILL_SPIRAL.enabled || Feature.KILL_RINGS.enabled
+                || Feature.KILL_WINGS.enabled || Feature.KILL_TORNADO.enabled || Feature.KILL_HEARTS.enabled
+                || Feature.KILL_SAKURA.enabled
                 || Feature.KILL_METEOR.enabled || Feature.KILL_NIMBUS.enabled || Feature.KILL_TOTEM.enabled || Feature.KILL_PORTAL.enabled || Feature.KILL_CONFETTI.enabled;
     }
 
@@ -119,6 +162,16 @@ public final class KillEffects {
         if (Feature.KILL_RINGS.enabled) ANIMS.add(new Anim(1, 32, t));
         if (Feature.KILL_METEOR.enabled) ANIMS.add(new Anim(2, 10, t));
         if (Feature.KILL_NIMBUS.enabled) ANIMS.add(new Anim(3, 60, t));
+        if (Feature.KILL_WINGS.enabled) ANIMS.add(new Anim(4, 36, t));
+        if (Feature.KILL_TORNADO.enabled) ANIMS.add(new Anim(5, 40, t));
+        if (Feature.KILL_SAKURA.enabled) ANIMS.add(new Anim(7, 60, t));
+        if (Feature.KILL_HEARTS.enabled) {
+            for (int i = 0; i < 18; i++) {
+                level.addAlwaysVisibleParticle(ParticleTypes.HEART, x + r.nextDouble(-0.5, 0.5),
+                        y + r.nextDouble(-0.3, 0.6), z + r.nextDouble(-0.5, 0.5),
+                        r.nextDouble(-0.05, 0.05), 0.08 + r.nextDouble(0.06), r.nextDouble(-0.05, 0.05));
+            }
+        }
         if (Feature.KILL_SOUL.enabled) {
             for (int i = 0; i < 24; i++) {
                 level.addAlwaysVisibleParticle(i % 3 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL,

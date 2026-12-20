@@ -17,6 +17,7 @@ public class MenuScreen extends Screen {
     private static final int SIDEBAR_W = 92;
     private static Feature.Category selected = Feature.Category.HUD;
     private boolean needRebuild;
+    private final long openedAt = System.currentTimeMillis();
     private static int scroll;          // прокрутка области карточек
     private static Feature.Category scrollFor;
     private int maxScroll;
@@ -51,11 +52,12 @@ public class MenuScreen extends Screen {
         // сколько места нужно карточкам и сколько есть
         int need;
         if (selected == Feature.Category.SOUNDS) {
-            need = 122 + cardH;
+            need = 122 + cardH + 8 + 22;
         } else {
             int n = 0;
             for (Feature f : Feature.values()) if (f.category == selected) n++;
             need = (n + 1) / 2 * (cardH + gap) - gap;
+            if (selected == Feature.Category.HUD) need += gap + 22;
             if (selected == Feature.Category.SKY) need = Math.max(need, 96 - 34 + 18);
         }
         int view = ph - 34 - 10;
@@ -88,6 +90,13 @@ public class MenuScreen extends Screen {
                         "Высота тона. Больше значение, тоньше и выше звук. Левая кнопка повышает, правая понижает."));
             }
             addRenderableWidget(new Card(cx, y0 + 122, cardW * 2 + gap, cardH, Feature.MUTE_VANILLA_HITS));
+            int ay = y0 + 122 + cardH + 8;
+            addRenderableWidget(new Action(cx, ay, cardW, 22, "Папка со звуками",
+                    "Открывает папку для своих звуков. Положи туда файлы .ogg, затем нажми «Применить звуки».",
+                    () -> net.minecraft.Util.getPlatform().openPath(CustomSounds.folder())));
+            addRenderableWidget(new Action(cx + cardW + gap, ay, cardW, 22, "Применить звуки",
+                    "Подключает файлы из папки: создаёт ресурспак NovaSounds, включает его и перезагружает ресурсы. Свои звуки появятся в списке звуков со звёздочкой.",
+                    MenuScreen::applySounds));
             return;
         }
         int i = 0;
@@ -96,6 +105,13 @@ public class MenuScreen extends Screen {
             int col = i % 2, row = i / 2;
             addRenderableWidget(new Card(cx + col * (cardW + gap), py + 34 - off + row * (cardH + gap), cardW, cardH, f));
             i++;
+        }
+        if (selected == Feature.Category.HUD) {
+            int rows = (i + 1) / 2;
+            addRenderableWidget(new Action(cx, py + 34 - off + rows * (cardH + gap), cardW * 2 + gap, 22,
+                    "Редактор HUD",
+                    "Открывает редактор: перетаскивай элементы HUD мышью, колёсиком меняй размер, правой кнопкой сбрасывай.",
+                    () -> minecraft.setScreen(new HudEditor(this))));
         }
         if (selected == Feature.Category.SKY) {
             for (int k = 0; k < SkyGrade.COLORS.length; k++) {
@@ -125,6 +141,13 @@ public class MenuScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        float t = Feature.MENU_ANIM.enabled ? Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f) : 1f;
+        float ease = 1f - (1f - t) * (1f - t) * (1f - t);
+        float sc = 0.9f + 0.1f * ease;
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2f, height / 2f);
+        g.pose().scale(sc, sc);
+        g.pose().translate(-width / 2f, -height / 2f);
         super.render(g, mx, my, delta);
         if (maxScroll > 0) { // полоса прокрутки
             int trackH = clipY2 - clipY1;
@@ -133,6 +156,7 @@ public class MenuScreen extends Screen {
             g.fill(clipX2 + 1, clipY1, clipX2 + 3, clipY2, 0xFF1B1B26);
             g.fill(clipX2 + 1, barY, clipX2 + 3, barY + barH, ACCENT);
         }
+        g.pose().popMatrix();
         String title = null, desc = null;
         for (var child : children()) {
             if (child instanceof Card c && c.isMouseOver(mx, my)) {
@@ -143,6 +167,11 @@ public class MenuScreen extends Screen {
             if (child instanceof Selector sel && sel.isMouseOver(mx, my)) {
                 title = sel.label;
                 desc = sel.tip;
+                break;
+            }
+            if (child instanceof Action ac && ac.isMouseOver(mx, my)) {
+                title = ac.label;
+                desc = ac.tip;
                 break;
             }
             if (child instanceof Swatch sw && sw.isMouseOver(mx, my)) {
@@ -173,6 +202,24 @@ public class MenuScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    private static void applySounds() {
+        Minecraft mc = Minecraft.getInstance();
+        new Thread(() -> {
+            try {
+                int n = CustomSounds.apply();
+                mc.execute(() -> {
+                    if (mc.player != null) mc.player.displayClientMessage(Component.literal(
+                            "§a[Nova] звуков подключено: " + n + ". Листай звук в списке, свои помечены ★."), false);
+                });
+            } catch (Exception e) {
+                mc.execute(() -> {
+                    if (mc.player != null) mc.player.displayClientMessage(
+                            Component.literal("§c[Nova] не удалось применить звуки: " + e.getMessage()), false);
+                });
+            }
+        }, "nova-sounds").start();
     }
 
     static void roundRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
@@ -375,6 +422,34 @@ public class MenuScreen extends Screen {
         @Override
         public boolean isValidClickButton(net.minecraft.client.input.MouseButtonInfo info) {
             return info.button() == 0 || info.button() == 1;
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class Action extends ClipWidget {
+        final String label, tip;
+        private final Runnable run;
+
+        Action(int x, int y, int w, int h, String label, String tip, Runnable run) {
+            super(x, y, w, h, Component.literal(label));
+            this.label = label;
+            this.tip = tip;
+            this.run = run;
+        }
+
+        @Override
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
+            var font = Minecraft.getInstance().font;
+            roundRect(g, getX(), getY(), getWidth(), getHeight(), 6, isHoveredOrFocused() ? 0xFF3A2C5A : 0xFF2A2040);
+            g.drawCenteredString(font, label, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            run.run();
         }
 
         @Override
