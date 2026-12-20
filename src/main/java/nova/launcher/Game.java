@@ -154,6 +154,21 @@ final class Game {
         return p;
     }
 
+    /** Урезанная Java лаунчера может не содержать модулей, нужных игре (java.instrument для authlib и т.д.). */
+    private static boolean hasModules(String java) {
+        try {
+            Process pr = new ProcessBuilder(java, "--list-modules").redirectErrorStream(true).start();
+            String out = new String(pr.getInputStream().readAllBytes());
+            pr.waitFor();
+            for (String m : new String[]{"java.instrument", "java.management", "java.naming", "jdk.unsupported",
+                    "java.xml", "jdk.zipfs", "jdk.crypto.ec"})
+                if (!out.contains(m)) return false;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static String javaName() {
         return os().equals("windows") ? "java.exe" : "java";
     }
@@ -179,7 +194,10 @@ final class Game {
             log.accept("Java из настроек не найдена: " + configured + ". Ищу другую...");
         }
         Path bundled = Path.of(System.getProperty("java.home"), "bin", javaName());
-        if (Files.isRegularFile(bundled)) return bundled.toString();
+        if (Files.isRegularFile(bundled)) {
+            if (hasModules(bundled.toString())) return bundled.toString();
+            log.accept("В Java лаунчера не хватает модулей для игры, использую полную Java.");
+        }
         Path dir = Config.ROOT.resolve("java");
         Path found = findJavaIn(dir);
         if (found != null) return found.toString();

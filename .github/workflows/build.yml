@@ -37,7 +37,7 @@ jobs:
             --input build/dist --main-jar NovaLauncher.jar --main-class nova.launcher.Main \
             --dest build/pkg --java-options "-Dfile.encoding=UTF-8" \
             --jlink-options "--strip-debug --no-man-pages --no-header-files" \
-            --add-modules java.desktop,java.logging,java.net.http,jdk.httpserver,java.prefs,java.management,java.naming,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs,java.sql,java.security.jgss
+            --add-modules java.desktop,java.logging,java.net.http,jdk.httpserver,java.prefs,java.management,java.naming,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs,java.sql,java.security.jgss,java.instrument,java.xml,java.compiler,jdk.management,jdk.net,jdk.jfr,java.xml.crypto
           ls build/pkg
       - name: Zip (Windows)
         if: runner.os == 'Windows'
