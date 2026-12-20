@@ -47,7 +47,7 @@ public final class Main {
 
     public static void main(String[] args) {
         applyTheme();
-        SwingUtilities.invokeLater(() -> build("play"));
+        SwingUtilities.invokeLater(() -> build("play", true));
     }
 
     private static void applyTheme() {
@@ -85,7 +85,7 @@ public final class Main {
         JFrame old = frame;
         prevBounds = old.getBounds();
         applyTheme();
-        build(page);
+        build(page, false);
         old.dispose();
     }
 
@@ -113,10 +113,131 @@ public final class Main {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(fill);
+            g2.setColor(new Color(fill.getRed(), fill.getGreen(), fill.getBlue(), 232));
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
             g2.dispose();
             super.paintComponent(g);
+        }
+    }
+
+    /** Глаз из символов кода: зрачок следит за курсором, моргает, потом остаётся фоном. */
+    private static final class Eye extends JComponent {
+        static final float BACK_ALPHA = 0.22f;
+        private static final String CODE = "{}()[];<>/=+*#&|!?:0123456789";
+        private static final String OUTLINE = "/\\|-_~=";
+        private static final int CW = 9, CH = 14;
+
+        float alpha = BACK_ALPHA, target = BACK_ALPHA;
+        boolean caption;
+        private double px, py;
+        private final long t0 = System.nanoTime();
+
+        Eye() {
+            setOpaque(true);
+            setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+            new javax.swing.Timer(40, e -> tick()).start();
+        }
+
+        private double eyeW() {
+            return Math.min(getWidth() * 0.42, getHeight() * 0.9);
+        }
+
+        private void tick() {
+            if (!isShowing()) return;
+            alpha += (target - alpha) * 0.12f;
+            if (Math.abs(target - alpha) < 0.003f) alpha = target;
+            try {
+                Point p = MouseInfo.getPointerInfo().getLocation();
+                SwingUtilities.convertPointFromScreen(p, this);
+                double nx = Math.max(-1, Math.min(1, (p.x - getWidth() / 2.0) / (getWidth() * 0.5)));
+                double ny = Math.max(-1, Math.min(1, (p.y - getHeight() / 2.0) / (getHeight() * 0.5)));
+                double w = eyeW(), h = w * 0.46;
+                px += (nx * w * 0.38 - px) * 0.25;
+                py += (ny * h * 0.45 - py) * 0.25;
+            } catch (Exception ignored) {
+            }
+            repaint();
+        }
+
+        private static int hash(int a, int b, long c) {
+            long h = a * 73856093L ^ b * 19349663L ^ c * 83492791L;
+            h ^= (h >>> 13);
+            h *= 0x5bd1e995L;
+            return (int) (h ^ (h >>> 15)) & 0x7fffffff;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            int w = getWidth(), h = getHeight();
+            g.setColor(BG);
+            g.fillRect(0, 0, w, h);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setFont(getFont());
+
+            double cx = w / 2.0, cy = h / 2.0;
+            double W = eyeW();
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            double f = (ms % 5200) / 260.0;
+            double blink = f < 1 ? 1 - Math.sin(Math.PI * f) : 1;
+            double H = W * 0.46 * Math.max(0.08, blink);
+            double irisR = W * 0.46 * 0.82, pupilR = irisR * 0.42;
+            long frame = ms / 120;
+            float a0 = Math.max(0f, Math.min(1f, alpha));
+
+            for (int r = 0; r < h / CH + 1; r++) {
+                double y = r * CH + CH * 0.5;
+                for (int c = 0; c < w / CW + 1; c++) {
+                    double x = c * CW + CW * 0.5;
+                    double dx = x - cx, dy = y - cy;
+                    double ax = Math.abs(dx) / W;
+                    if (ax > 1.02) continue;
+                    double lid = H * (1 - ax * ax);
+                    double edge = Math.abs(dy) - lid;
+                    if (edge > CH) continue;
+
+                    Color col;
+                    float a;
+                    char ch;
+                    int hs = hash(c, r, 0);
+                    if (Math.abs(edge) < CH * 0.55) {
+                        col = ACCENT;
+                        a = 0.95f;
+                        ch = OUTLINE.charAt(hs % OUTLINE.length());
+                    } else if (edge < 0) {
+                        double ddx = dx - px, ddy = dy - py;
+                        double d = Math.hypot(ddx, ddy);
+                        ch = CODE.charAt(((hs + frame) % 23 == 0 ? hash(c, r, frame) : hs) % CODE.length());
+                        if (d < pupilR) {
+                            if (Math.hypot(ddx + pupilR * 0.35, ddy + pupilR * 0.4) < pupilR * 0.28) {
+                                col = Color.WHITE;
+                                a = 0.9f;
+                            } else {
+                                continue;
+                            }
+                        } else if (d < irisR) {
+                            col = ACCENT;
+                            a = (float) (0.5 + 0.45 * (d / irisR));
+                        } else {
+                            if (hs % 5 != 0) continue;
+                            col = MUTED;
+                            a = 0.4f;
+                        }
+                    } else {
+                        continue;
+                    }
+                    g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(),
+                            Math.min(255, (int) (255 * a * a0))));
+                    g.drawString(String.valueOf(ch), (int) (x - CW / 2.0), (int) (y + 4));
+                }
+            }
+            if (caption) {
+                g.setFont(getFont().deriveFont(Font.BOLD, 22f));
+                g.setColor(new Color(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), (int) (255 * a0)));
+                String t = "N O V A   L A U N C H E R";
+                g.drawString(t, (int) (cx - g.getFontMetrics().stringWidth(t) / 2.0), (int) (cy + W * 0.46 + 52));
+            }
+            g.dispose();
         }
     }
 
@@ -133,7 +254,7 @@ public final class Main {
         return l;
     }
 
-    private static void build(String start) {
+    private static void build(String start, boolean intro) {
         frame = new JFrame("Nova Launcher");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.getContentPane().setBackground(BG);
@@ -154,7 +275,7 @@ public final class Main {
 
         pages = new CardLayout();
         pageHost = new JPanel(pages);
-        pageHost.setBackground(BG);
+        pageHost.setOpaque(false);
         pageHost.add(playPage(), "play");
         pageHost.add(accountsPage(), "accounts");
         pageHost.add(modsPage(), "mods");
@@ -177,8 +298,37 @@ public final class Main {
         }
 
         pages.show(pageHost, start);
+        Eye eye = new Eye();
+        JPanel center = new JPanel(new LayoutManager() {
+            public void addLayoutComponent(String n, Component c) { }
+            public void removeLayoutComponent(Component c) { }
+            public Dimension preferredLayoutSize(Container p) { return new Dimension(700, 520); }
+            public Dimension minimumLayoutSize(Container p) { return new Dimension(400, 300); }
+            public void layoutContainer(Container p) {
+                for (Component c : p.getComponents()) c.setBounds(0, 0, p.getWidth(), p.getHeight());
+            }
+        });
+        center.add(pageHost); // первым: рисуется сверху
+        center.add(eye);      // последним: задний план
         frame.add(side, BorderLayout.WEST);
-        frame.add(pageHost, BorderLayout.CENTER);
+        frame.add(center, BorderLayout.CENTER);
+        if (intro) {
+            side.setVisible(false);
+            pageHost.setVisible(false);
+            eye.alpha = 1f;
+            eye.target = 1f;
+            eye.caption = true;
+            javax.swing.Timer t = new javax.swing.Timer(2600, e -> {
+                side.setVisible(true);
+                pageHost.setVisible(true);
+                eye.caption = false;
+                eye.target = Eye.BACK_ALPHA;
+                frame.revalidate();
+                frame.repaint();
+            });
+            t.setRepeats(false);
+            t.start();
+        }
         frame.setSize(900, 620);
         frame.setMinimumSize(new Dimension(760, 520));
         if (prevBounds != null) frame.setBounds(prevBounds);
@@ -220,7 +370,7 @@ public final class Main {
         c.gridx = 2; c.weightx = 0; card.add(modCheck, c);
 
         JPanel page = new JPanel(new BorderLayout(0, 12));
-        page.setBackground(BG);
+        page.setOpaque(false);
         page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
@@ -335,7 +485,7 @@ public final class Main {
         });
 
         JPanel page = new JPanel(new BorderLayout(0, 12));
-        page.setBackground(BG);
+        page.setOpaque(false);
         page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
         page.add(title("Моды"), BorderLayout.NORTH);
         page.add(card, BorderLayout.CENTER);
@@ -373,7 +523,7 @@ public final class Main {
                 BorderLayout.SOUTH);
 
         JPanel page = new JPanel(new BorderLayout(0, 12));
-        page.setBackground(BG);
+        page.setOpaque(false);
         page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
         page.add(title("Аккаунты"), BorderLayout.NORTH);
         page.add(card, BorderLayout.CENTER);
@@ -438,7 +588,7 @@ public final class Main {
         wrap.add(row, BorderLayout.CENTER);
 
         JPanel page = new JPanel(new BorderLayout(0, 12));
-        page.setBackground(BG);
+        page.setOpaque(false);
         page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
         page.add(title("Настройки"), BorderLayout.NORTH);
         page.add(wrap, BorderLayout.CENTER);
