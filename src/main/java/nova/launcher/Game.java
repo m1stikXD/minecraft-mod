@@ -154,6 +154,79 @@ final class Game {
         return p;
     }
 
+    private static String javaName() {
+        return os().equals("windows") ? "java.exe" : "java";
+    }
+
+    private static Path findJavaIn(Path dir) {
+        if (!Files.isDirectory(dir)) return null;
+        try (java.util.stream.Stream<Path> w = Files.walk(dir, 6)) {
+            return w.filter(f -> f.getFileName().toString().equals(javaName())
+                    && f.getParent() != null && f.getParent().getFileName().toString().equals("bin")
+                    && Files.isRegularFile(f)).findFirst().orElse(null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Ищет рабочую Java: путь из настроек, встроенная в лаунчер, ранее скачанная.
+     * Если ничего нет (например, в сборке нет java.exe), скачивает Temurin JRE 21 в ~/.novalauncher/java.
+     */
+    static String resolveJava(String configured, Consumer<String> log) throws Exception {
+        if (configured != null && !configured.isBlank()) {
+            if (Files.isRegularFile(Path.of(configured))) return configured;
+            log.accept("Java из настроек не найдена: " + configured + ". Ищу другую...");
+        }
+        Path bundled = Path.of(System.getProperty("java.home"), "bin", javaName());
+        if (Files.isRegularFile(bundled)) return bundled.toString();
+        Path dir = Config.ROOT.resolve("java");
+        Path found = findJavaIn(dir);
+        if (found != null) return found.toString();
+
+        log.accept("Java не найдена, скачиваю Java 21 (около 50 МБ), это один раз...");
+        String arch = System.getProperty("os.arch").toLowerCase();
+        arch = (arch.contains("aarch64") || arch.contains("arm64")) ? "aarch64" : "x64";
+        String os = os().equals("windows") ? "windows" : os().equals("osx") ? "mac" : "linux";
+        boolean zip = os.equals("windows");
+        String url = "https://api.adoptium.net/v3/binary/latest/21/ga/" + os + "/" + arch
+                + "/jre/hotspot/normal/eclipse";
+        Path arc = Config.ROOT.resolve("java-download" + (zip ? ".zip" : ".tar.gz"));
+        Files.deleteIfExists(arc);
+        Http.download(url, arc, null);
+        Files.createDirectories(dir);
+        if (zip) {
+            Path base = dir.toAbsolutePath().normalize();
+            try (ZipFile z = new ZipFile(arc.toFile())) {
+                java.util.Enumeration<? extends ZipEntry> en = z.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    Path out = base.resolve(e.getName()).normalize();
+                    if (!out.startsWith(base)) continue;
+                    if (e.isDirectory()) {
+                        Files.createDirectories(out);
+                    } else {
+                        Files.createDirectories(out.getParent());
+                        try (InputStream in = z.getInputStream(e)) {
+                            Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                }
+            }
+        } else {
+            Process pr = new ProcessBuilder("tar", "-xzf", arc.toString(), "-C", dir.toString())
+                    .redirectErrorStream(true).start();
+            pr.getInputStream().readAllBytes();
+            if (pr.waitFor() != 0) throw new Exception("Не удалось распаковать Java (tar).");
+        }
+        Files.deleteIfExists(arc);
+        found = findJavaIn(dir);
+        if (found == null) throw new Exception("Java скачана, но java не найдена в архиве.");
+        if (!os.equals("windows")) found.toFile().setExecutable(true);
+        log.accept("Java установлена: " + found);
+        return found.toString();
+    }
+
     private static String defaultJava() {
         return Path.of(System.getProperty("java.home"), "bin", os().equals("windows") ? "java.exe" : "java").toString();
     }

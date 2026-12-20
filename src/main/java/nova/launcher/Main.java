@@ -557,6 +557,22 @@ public final class Main {
         card.add(id);
         card.add(muted("Путь к Java (пусто: встроенная в лаунчер)"));
         card.add(java);
+        JButton fixJava = new JButton("Найти или скачать Java автоматически");
+        fixJava.addActionListener(e -> {
+            fixJava.setEnabled(false);
+            new Thread(() -> {
+                try {
+                    String found = Game.resolveJava(java.getText().trim(), Main::log);
+                    SwingUtilities.invokeLater(() -> java.setText(found));
+                    log("Готово, Java: " + found + " (нажми «Сохранить»)");
+                } catch (Exception ex) {
+                    log("Не удалось найти Java: " + ex.getMessage());
+                } finally {
+                    SwingUtilities.invokeLater(() -> fixJava.setEnabled(true));
+                }
+            }, "fix-java").start();
+        });
+        card.add(fixJava);
         card.add(muted("API-ключ CurseForge (console.curseforge.com), нужен для поиска модов там"));
         card.add(curse);
 
@@ -822,7 +838,8 @@ public final class Main {
                 }
                 cfg.save();
                 Game.Spec spec = game.prepare(version, cfg.loader, cfg.mod);
-                List<String> cmd = game.command(spec, acc, cfg.ramMb, cfg.javaPath, authlib);
+                String javaExe = Game.resolveJava(cfg.javaPath, Main::log);
+                List<String> cmd = game.command(spec, acc, cfg.ramMb, javaExe, authlib);
                 log("Запускаю игру...");
                 ProcessBuilder pb = new ProcessBuilder(cmd).directory(spec.gameDir.toFile()).redirectErrorStream(true);
                 Process proc = pb.start();
