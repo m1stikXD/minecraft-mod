@@ -2,6 +2,8 @@ name: Build mod jar
 on:
   workflow_dispatch:
   push:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,3 +21,11 @@ jobs:
         with:
           name: novavisuals-1.21.11
           path: build/libs/novavisuals-2.0.0.jar
+      - name: Publish mod for launcher
+        if: github.ref_name == 'visual-client-1.21.11'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/libs/novavisuals-2.0.0.jar novavisuals-1.21.11.jar
+          gh release delete mod-1.21.11 --cleanup-tag -y || true
+          gh release create mod-1.21.11 novavisuals-1.21.11.jar --title "Nova Visuals 1.21.11" --notes "Mod build for Nova Launcher" --target "$GITHUB_SHA"
