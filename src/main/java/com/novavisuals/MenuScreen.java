@@ -17,6 +17,11 @@ public class MenuScreen extends Screen {
     private static final int SIDEBAR_W = 92;
     private static Feature.Category selected = Feature.Category.HUD;
     private boolean needRebuild;
+    private static int scroll;          // прокрутка области карточек
+    private static Feature.Category scrollFor;
+    private int maxScroll;
+    // область, за пределы которой карточки не выходят
+    static int clipX1, clipY1, clipX2, clipY2;
 
     public MenuScreen() {
         super(Component.literal("Nova Visuals"));
@@ -30,15 +35,43 @@ public class MenuScreen extends Screen {
         addRenderableWidget(new Panel(px, py, pw, ph));
 
         int ty = py + 46;
+        int tabs = Feature.Category.values().length;
+        int step = Math.max(14, Math.min(25, (ph - 46 - 24) / tabs));
         for (Feature.Category c : Feature.Category.values()) {
-            addRenderableWidget(new Tab(px + 8, ty, SIDEBAR_W - 16, 22, c, () -> needRebuild = true));
-            ty += 25;
+            addRenderableWidget(new Tab(px + 8, ty, SIDEBAR_W - 16, step - 3, c, () -> {
+                scroll = 0;
+                needRebuild = true;
+            }));
+            ty += step;
         }
 
         int gap = 6, cx = px + SIDEBAR_W + 10, cw = pw - SIDEBAR_W - 20;
         int cardW = (cw - gap) / 2, cardH = 30;
+
+        // сколько места нужно карточкам и сколько есть
+        int need;
         if (selected == Feature.Category.SOUNDS) {
-            int y0 = py + 34;
+            need = 122 + cardH;
+        } else {
+            int n = 0;
+            for (Feature f : Feature.values()) if (f.category == selected) n++;
+            need = (n + 1) / 2 * (cardH + gap) - gap;
+            if (selected == Feature.Category.SKY) need = Math.max(need, 96 - 34 + 18);
+        }
+        int view = ph - 34 - 10;
+        maxScroll = Math.max(0, need - view);
+        if (scrollFor != selected) {
+            scroll = 0;
+            scrollFor = selected;
+        }
+        scroll = Math.max(0, Math.min(maxScroll, scroll));
+        clipX1 = cx - 2;
+        clipX2 = cx + cw + 2;
+        clipY1 = py + 32;
+        clipY2 = py + ph - 8;
+        int off = scroll;
+        if (selected == Feature.Category.SOUNDS) {
+            int y0 = py + 34 - off;
             for (int col = 0; col < 2; col++) {
                 final boolean crit = col == 1;
                 int x = cx + col * (cardW + gap);
@@ -61,12 +94,12 @@ public class MenuScreen extends Screen {
         for (Feature f : Feature.values()) {
             if (f.category != selected) continue;
             int col = i % 2, row = i / 2;
-            addRenderableWidget(new Card(cx + col * (cardW + gap), py + 34 + row * (cardH + gap), cardW, cardH, f));
+            addRenderableWidget(new Card(cx + col * (cardW + gap), py + 34 - off + row * (cardH + gap), cardW, cardH, f));
             i++;
         }
         if (selected == Feature.Category.SKY) {
             for (int k = 0; k < SkyGrade.COLORS.length; k++) {
-                addRenderableWidget(new Swatch(cx + k * 24, py + 96, k));
+                addRenderableWidget(new Swatch(cx + k * 24, py + 96 - off, k));
             }
         }
     }
@@ -80,8 +113,26 @@ public class MenuScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (maxScroll > 0) {
+            int old = scroll;
+            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(sy) * 18));
+            if (scroll != old) rebuildWidgets();
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sx, sy);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         super.render(g, mx, my, delta);
+        if (maxScroll > 0) { // полоса прокрутки
+            int trackH = clipY2 - clipY1;
+            int barH = Math.max(16, trackH * trackH / (trackH + maxScroll));
+            int barY = clipY1 + (trackH - barH) * scroll / maxScroll;
+            g.fill(clipX2 + 1, clipY1, clipX2 + 3, clipY2, 0xFF1B1B26);
+            g.fill(clipX2 + 1, barY, clipX2 + 3, barY + barH, ACCENT);
+        }
         String title = null, desc = null;
         for (var child : children()) {
             if (child instanceof Card c && c.isMouseOver(mx, my)) {
@@ -133,6 +184,30 @@ public class MenuScreen extends Screen {
             g.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
         }
         g.fill(x, y + r, x + w, y + h - r, color);
+    }
+
+    /** Виджет, который рисуется и кликается только внутри области контента (не вылезает за рамки меню). */
+    private abstract static class ClipWidget extends AbstractWidget {
+        ClipWidget(int x, int y, int w, int h, Component msg) {
+            super(x, y, w, h, msg);
+        }
+
+        private boolean inside(double mx, double my) {
+            return mx >= clipX1 && mx < clipX2 && my >= clipY1 && my < clipY2;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mx, int my, float delta) {
+            if (getY() + getHeight() < clipY1 || getY() > clipY2) return;
+            g.enableScissor(clipX1, clipY1, clipX2, clipY2);
+            super.render(g, mx, my, delta);
+            g.disableScissor();
+        }
+
+        @Override
+        public boolean isMouseOver(double mx, double my) {
+            return inside(mx, my) && super.isMouseOver(mx, my);
+        }
     }
 
     private static final class Panel extends AbstractWidget {
@@ -202,7 +277,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final class Card extends AbstractWidget {
+    private static final class Card extends ClipWidget {
         final Feature feature;
 
         Card(int x, int y, int w, int h, Feature feature) {
@@ -238,7 +313,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final class Swatch extends AbstractWidget {
+    private static final class Swatch extends ClipWidget {
         final int index;
 
         Swatch(int x, int y, int index) {
@@ -267,7 +342,7 @@ public class MenuScreen extends Screen {
         }
     }
 
-    private static final class Selector extends AbstractWidget {
+    private static final class Selector extends ClipWidget {
         final String label, tip;
         private final Supplier<String> value;
         private final IntConsumer action;
