@@ -348,9 +348,25 @@ final class Game {
         }
     }
 
+    /** Агент authlib-injector нужен для входа через Ely.by. Скачивается один раз. */
+    Path ensureAuthlib() throws Exception {
+        Path jar = root.resolve("authlib-injector.jar");
+        if (Files.exists(jar)) return jar;
+        log.accept("Скачиваю authlib-injector...");
+        JsonObject rel = Http.getJson("https://api.github.com/repos/yushijinhun/authlib-injector/releases/latest");
+        for (JsonElement a : rel.getAsJsonArray("assets")) {
+            JsonObject o = a.getAsJsonObject();
+            if (o.get("name").getAsString().endsWith(".jar")) {
+                Http.download(o.get("browser_download_url").getAsString(), jar, null);
+                return jar;
+            }
+        }
+        throw new Exception("Не нашёл authlib-injector в релизах.");
+    }
+
     // ---------- запуск ----------
 
-    List<String> command(Spec s, Config.Account acc, int ramMb, String javaPath) {
+    List<String> command(Spec s, Config.Account acc, int ramMb, String javaPath, Path authlib) {
         JsonObject v = s.json;
         List<String> cp = new ArrayList<>();
         for (Path p : s.classpath) cp.add(p.toString());
@@ -361,7 +377,7 @@ final class Game {
         vars.put("auth_access_token", acc.mcToken);
         vars.put("auth_xuid", "");
         vars.put("clientid", "");
-        vars.put("user_type", "msa");
+        vars.put("user_type", acc.type.equals("ely") ? "mojang" : "msa");
         vars.put("user_properties", "{}");
         vars.put("version_name", s.versionId);
         vars.put("version_type", "release");
@@ -382,6 +398,7 @@ final class Game {
         cmd.add(java);
         cmd.add("-Xmx" + ramMb + "M");
         if (os().equals("osx")) cmd.add("-XstartOnFirstThread");
+        if (authlib != null) cmd.add("-javaagent:" + authlib + "=" + Ely.INJECTOR_META);
         if (!s.loggingArg.isEmpty()) cmd.add(s.loggingArg);
 
         JsonObject args = v.getAsJsonObject("arguments");

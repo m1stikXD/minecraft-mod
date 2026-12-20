@@ -1,19 +1,32 @@
 package nova.launcher;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 public final class Main {
+    private static final Color BG = new Color(0x121218);
+    private static final Color SIDE = new Color(0x0C0C11);
+    private static final Color CARD = new Color(0x1B1B26);
+    private static final Color ACCENT = new Color(0xB070FF);
+    private static final Color MUTED = new Color(0x8A8A9C);
+
     private static final Config cfg = Config.load();
 
     private static JFrame frame;
+    private static CardLayout pages;
+    private static JPanel pageHost;
     private static JComboBox<String> accountBox;
+    private static DefaultListModel<String> accountModel;
+    private static JList<String> accountList;
     private static JComboBox<String> versionBox;
     private static JCheckBox fabricCheck;
     private static JCheckBox modCheck;
@@ -23,7 +36,17 @@ public final class Main {
     private static boolean loading;
 
     public static void main(String[] args) {
+        FlatLaf.setGlobalExtraDefaults(Map.of("@accentColor", "#B070FF"));
         FlatDarkLaf.setup();
+        UIManager.put("Button.arc", 14);
+        UIManager.put("Component.arc", 14);
+        UIManager.put("TextComponent.arc", 14);
+        UIManager.put("ScrollBar.thumbArc", 999);
+        UIManager.put("Panel.background", BG);
+        UIManager.put("TextArea.background", new Color(0x0C0C11));
+        UIManager.put("TextField.background", new Color(0x0C0C11));
+        UIManager.put("ComboBox.background", new Color(0x0C0C11));
+        UIManager.put("List.background", new Color(0x0C0C11));
         SwingUtilities.invokeLater(Main::build);
     }
 
@@ -34,56 +57,139 @@ public final class Main {
         });
     }
 
+    /** Скруглённая карточка. */
+    private static final class Round extends JPanel {
+        private final int arc;
+        private final Color fill;
+
+        Round(LayoutManager l, int arc, Color fill) {
+            super(l);
+            this.arc = arc;
+            this.fill = fill;
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    private static JLabel title(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(l.getFont().deriveFont(Font.BOLD, 20f));
+        l.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+        return l;
+    }
+
+    private static JLabel muted(String text) {
+        JLabel l = new JLabel(text);
+        l.setForeground(MUTED);
+        return l;
+    }
+
     private static void build() {
         frame = new JFrame("Nova Launcher");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.getContentPane().setBackground(BG);
 
+        // ---- боковая панель ----
+        JPanel side = new JPanel();
+        side.setBackground(SIDE);
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+        side.setBorder(BorderFactory.createEmptyBorder(18, 12, 18, 12));
+        side.setPreferredSize(new Dimension(170, 0));
+        JLabel logo = new JLabel("NOVA");
+        logo.setFont(logo.getFont().deriveFont(Font.BOLD, 26f));
+        logo.setForeground(ACCENT);
+        JLabel sub = muted("launcher");
+        side.add(logo);
+        side.add(sub);
+        side.add(Box.createVerticalStrut(24));
+
+        pages = new CardLayout();
+        pageHost = new JPanel(pages);
+        pageHost.setBackground(BG);
+        pageHost.add(playPage(), "play");
+        pageHost.add(accountsPage(), "accounts");
+        pageHost.add(settingsPage(), "settings");
+
+        ButtonGroup group = new ButtonGroup();
+        String[][] nav = {{"Играть", "play"}, {"Аккаунты", "accounts"}, {"Настройки", "settings"}};
+        for (String[] n : nav) {
+            JToggleButton b = new JToggleButton(n[0]);
+            b.putClientProperty("JButton.buttonType", "toolBarButton");
+            b.setAlignmentX(Component.LEFT_ALIGNMENT);
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+            b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            b.setFont(b.getFont().deriveFont(Font.BOLD, 14f));
+            b.addActionListener(e -> pages.show(pageHost, n[1]));
+            group.add(b);
+            side.add(b);
+            side.add(Box.createVerticalStrut(4));
+            if (n[1].equals("play")) b.setSelected(true);
+        }
+
+        frame.add(side, BorderLayout.WEST);
+        frame.add(pageHost, BorderLayout.CENTER);
+        frame.setSize(900, 620);
+        frame.setMinimumSize(new Dimension(760, 520));
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+
+        refreshAccounts();
+        new Thread(Main::loadVersions, "versions").start();
+    }
+
+    // ---- страница «Играть» ----
+    private static JPanel playPage() {
         accountBox = new JComboBox<>();
-        JButton addBtn = new JButton("Добавить Microsoft");
-        JButton delBtn = new JButton("Удалить");
         versionBox = new JComboBox<>();
         fabricCheck = new JCheckBox("Fabric", cfg.fabric);
         modCheck = new JCheckBox("Мод Nova Visuals", cfg.mod);
         ramSpin = new JSpinner(new SpinnerNumberModel(cfg.ramMb, 1024, 32768, 512));
         playBtn = new JButton("ИГРАТЬ");
-        playBtn.setFont(playBtn.getFont().deriveFont(Font.BOLD, 18f));
-        JButton settingsBtn = new JButton("Настройки");
-        logArea = new JTextArea(12, 60);
+        playBtn.putClientProperty("JButton.buttonType", "default");
+        playBtn.setFont(playBtn.getFont().deriveFont(Font.BOLD, 20f));
+        playBtn.setPreferredSize(new Dimension(0, 52));
+        logArea = new JTextArea();
         logArea.setEditable(false);
+        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
-        JPanel top = new JPanel(new GridBagLayout());
+        Round card = new Round(new GridBagLayout(), 20, CARD);
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 6, 4, 6);
+        c.insets = new Insets(5, 4, 5, 4);
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.gridx = 0; c.gridy = 0; top.add(new JLabel("Аккаунт"), c);
-        c.gridx = 1; c.weightx = 1; top.add(accountBox, c);
-        c.gridx = 2; c.weightx = 0; top.add(addBtn, c);
-        c.gridx = 3; top.add(delBtn, c);
-        c.gridx = 0; c.gridy = 1; top.add(new JLabel("Версия"), c);
-        c.gridx = 1; c.weightx = 1; top.add(versionBox, c);
-        c.gridx = 2; c.weightx = 0; top.add(fabricCheck, c);
-        c.gridx = 3; top.add(modCheck, c);
-        c.gridx = 0; c.gridy = 2; top.add(new JLabel("Память, МБ"), c);
-        c.gridx = 1; c.weightx = 1; top.add(ramSpin, c);
-        c.gridx = 2; c.gridwidth = 2; c.weightx = 0; top.add(settingsBtn, c);
+        c.gridx = 0; c.gridy = 0; c.weightx = 0; card.add(muted("Аккаунт"), c);
+        c.gridx = 1; c.weightx = 1; c.gridwidth = 2; card.add(accountBox, c);
+        c.gridx = 0; c.gridy = 1; c.gridwidth = 1; c.weightx = 0; card.add(muted("Версия"), c);
+        c.gridx = 1; c.weightx = 1; card.add(versionBox, c);
+        c.gridx = 2; c.weightx = 0; card.add(fabricCheck, c);
+        c.gridx = 0; c.gridy = 2; card.add(muted("Память, МБ"), c);
+        c.gridx = 1; c.weightx = 1; card.add(ramSpin, c);
+        c.gridx = 2; c.weightx = 0; card.add(modCheck, c);
 
-        JPanel bottom = new JPanel(new BorderLayout(6, 6));
-        bottom.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-        bottom.add(playBtn, BorderLayout.NORTH);
-        bottom.add(new JScrollPane(logArea), BorderLayout.CENTER);
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setBackground(BG);
+        page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.setOpaque(false);
+        top.add(title("Играть"), BorderLayout.NORTH);
+        top.add(card, BorderLayout.CENTER);
+        top.add(playBtn, BorderLayout.SOUTH);
+        page.add(top, BorderLayout.NORTH);
+        JScrollPane sp = new JScrollPane(logArea);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        page.add(sp, BorderLayout.CENTER);
 
-        frame.add(top, BorderLayout.NORTH);
-        frame.add(bottom, BorderLayout.CENTER);
-        frame.pack();
-        frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
-
-        refreshAccounts();
         fabricCheck.addActionListener(e -> updateModBox());
         versionBox.addActionListener(e -> updateModBox());
-        addBtn.addActionListener(e -> addAccount());
-        delBtn.addActionListener(e -> deleteAccount());
-        settingsBtn.addActionListener(e -> settings());
         playBtn.addActionListener(e -> play());
         accountBox.addActionListener(e -> {
             if (!loading) {
@@ -91,8 +197,76 @@ public final class Main {
                 cfg.save();
             }
         });
+        return page;
+    }
 
-        new Thread(Main::loadVersions, "versions").start();
+    // ---- страница «Аккаунты» ----
+    private static JPanel accountsPage() {
+        accountModel = new DefaultListModel<>();
+        accountList = new JList<>(accountModel);
+        accountList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        accountList.setFixedCellHeight(34);
+        JButton ms = new JButton("Добавить Microsoft");
+        JButton ely = new JButton("Добавить Ely.by");
+        JButton del = new JButton("Удалить");
+        ms.putClientProperty("JButton.buttonType", "default");
+        ms.addActionListener(e -> addMicrosoft());
+        ely.addActionListener(e -> addEly());
+        del.addActionListener(e -> deleteAccount());
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(ms);
+        buttons.add(ely);
+        buttons.add(del);
+
+        Round card = new Round(new BorderLayout(0, 10), 20, CARD);
+        card.add(new JScrollPane(accountList), BorderLayout.CENTER);
+        card.add(muted("Вход через Ely.by работает только на серверах, которые его поддерживают."),
+                BorderLayout.SOUTH);
+
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setBackground(BG);
+        page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
+        page.add(title("Аккаунты"), BorderLayout.NORTH);
+        page.add(card, BorderLayout.CENTER);
+        page.add(buttons, BorderLayout.SOUTH);
+        return page;
+    }
+
+    // ---- страница «Настройки» ----
+    private static JPanel settingsPage() {
+        JTextField id = new JTextField(cfg.msaClientId);
+        JTextField java = new JTextField(cfg.javaPath);
+        JButton save = new JButton("Сохранить");
+        save.putClientProperty("JButton.buttonType", "default");
+        save.addActionListener(e -> {
+            cfg.msaClientId = id.getText().trim();
+            cfg.javaPath = java.getText().trim();
+            cfg.save();
+            log("Настройки сохранены.");
+        });
+
+        Round card = new Round(new GridLayout(0, 1, 0, 6), 20, CARD);
+        card.add(muted("Идентификатор приложения Azure (нужен для входа в Microsoft)"));
+        card.add(id);
+        card.add(muted("Путь к Java (пусто: встроенная в лаунчер)"));
+        card.add(java);
+
+        JPanel wrap = new JPanel(new BorderLayout(0, 12));
+        wrap.setOpaque(false);
+        wrap.add(card, BorderLayout.NORTH);
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setOpaque(false);
+        row.add(save);
+        wrap.add(row, BorderLayout.CENTER);
+
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setBackground(BG);
+        page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
+        page.add(title("Настройки"), BorderLayout.NORTH);
+        page.add(wrap, BorderLayout.CENTER);
+        return page;
     }
 
     private static void updateModBox() {
@@ -116,15 +290,32 @@ public final class Main {
         }
     }
 
+    private static String label(Config.Account a) {
+        return a.name + (a.type.equals("ely") ? "  ·  Ely.by" : "  ·  Microsoft");
+    }
+
     private static void refreshAccounts() {
         loading = true;
         accountBox.removeAllItems();
-        for (Config.Account a : cfg.accounts) accountBox.addItem(a.name);
+        accountModel.clear();
+        for (Config.Account a : cfg.accounts) {
+            accountBox.addItem(label(a));
+            accountModel.addElement(label(a));
+        }
         if (cfg.active >= 0 && cfg.active < cfg.accounts.size()) accountBox.setSelectedIndex(cfg.active);
         loading = false;
     }
 
-    private static void addAccount() {
+    private static void saveNewAccount(Config.Account a) {
+        cfg.accounts.removeIf(x -> x.uuid.equals(a.uuid) && x.type.equals(a.type));
+        cfg.accounts.add(a);
+        cfg.active = cfg.accounts.size() - 1;
+        cfg.save();
+        SwingUtilities.invokeLater(Main::refreshAccounts);
+        log("Аккаунт добавлен: " + a.name);
+    }
+
+    private static void addMicrosoft() {
         if (cfg.msaClientId.isBlank()) {
             JOptionPane.showMessageDialog(frame,
                     "Сначала укажи идентификатор приложения Azure в «Настройках».", "Нужен идентификатор",
@@ -134,7 +325,7 @@ public final class Main {
         log("Открываю браузер для входа в Microsoft...");
         new Thread(() -> {
             try {
-                Config.Account a = Auth.login(cfg.msaClientId, url -> {
+                saveNewAccount(Auth.login(cfg.msaClientId, url -> {
                     try {
                         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
                             Desktop.getDesktop().browse(URI.create(url));
@@ -142,21 +333,37 @@ public final class Main {
                     } catch (Exception ex) {
                         log("Открой эту ссылку в браузере:\n" + url);
                     }
-                });
-                cfg.accounts.removeIf(x -> x.uuid.equals(a.uuid));
-                cfg.accounts.add(a);
-                cfg.active = cfg.accounts.size() - 1;
-                cfg.save();
-                SwingUtilities.invokeLater(Main::refreshAccounts);
-                log("Аккаунт добавлен: " + a.name);
+                }));
             } catch (Exception e) {
                 log("Ошибка входа: " + e.getMessage());
             }
-        }, "login").start();
+        }, "login-ms").start();
+    }
+
+    private static void addEly() {
+        JTextField user = new JTextField(24);
+        JPasswordField pass = new JPasswordField(24);
+        JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
+        p.add(new JLabel("Логин или e-mail Ely.by"));
+        p.add(user);
+        p.add(new JLabel("Пароль (с двухфакторной защитой: пароль:код)"));
+        p.add(pass);
+        if (JOptionPane.showConfirmDialog(frame, p, "Вход через Ely.by", JOptionPane.OK_CANCEL_OPTION)
+                != JOptionPane.OK_OPTION) return;
+        String u = user.getText().trim();
+        String pw = new String(pass.getPassword());
+        log("Вхожу в Ely.by...");
+        new Thread(() -> {
+            try {
+                saveNewAccount(Ely.login(u, pw));
+            } catch (Exception e) {
+                log("Ошибка входа: " + e.getMessage());
+            }
+        }, "login-ely").start();
     }
 
     private static void deleteAccount() {
-        int i = accountBox.getSelectedIndex();
+        int i = accountList.getSelectedIndex();
         if (i < 0) return;
         cfg.accounts.remove(i);
         cfg.active = cfg.accounts.isEmpty() ? -1 : 0;
@@ -164,26 +371,11 @@ public final class Main {
         refreshAccounts();
     }
 
-    private static void settings() {
-        JTextField id = new JTextField(cfg.msaClientId, 36);
-        JTextField java = new JTextField(cfg.javaPath, 36);
-        JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
-        p.add(new JLabel("Идентификатор приложения Azure (для входа в Microsoft)"));
-        p.add(id);
-        p.add(new JLabel("Путь к Java (пусто: та же, что у лаунчера)"));
-        p.add(java);
-        if (JOptionPane.showConfirmDialog(frame, p, "Настройки", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-            cfg.msaClientId = id.getText().trim();
-            cfg.javaPath = java.getText().trim();
-            cfg.save();
-        }
-    }
-
     private static void play() {
         int ai = accountBox.getSelectedIndex();
         String version = (String) versionBox.getSelectedItem();
         if (ai < 0) {
-            JOptionPane.showMessageDialog(frame, "Сначала добавь аккаунт Microsoft.");
+            JOptionPane.showMessageDialog(frame, "Сначала добавь аккаунт на вкладке «Аккаунты».");
             return;
         }
         if (version == null) {
@@ -200,11 +392,17 @@ public final class Main {
         new Thread(() -> {
             try {
                 Config.Account acc = cfg.accounts.get(ai);
-                Auth.ensureFresh(cfg.msaClientId, acc);
-                cfg.save();
                 Game game = new Game(Main::log);
+                Path authlib = null;
+                if (acc.type.equals("ely")) {
+                    Ely.refresh(acc);
+                    authlib = game.ensureAuthlib();
+                } else {
+                    Auth.ensureFresh(cfg.msaClientId, acc);
+                }
+                cfg.save();
                 Game.Spec spec = game.prepare(version, cfg.fabric, cfg.mod);
-                List<String> cmd = game.command(spec, acc, cfg.ramMb, cfg.javaPath);
+                List<String> cmd = game.command(spec, acc, cfg.ramMb, cfg.javaPath, authlib);
                 log("Запускаю игру...");
                 ProcessBuilder pb = new ProcessBuilder(cmd).directory(spec.gameDir.toFile()).redirectErrorStream(true);
                 Process proc = pb.start();

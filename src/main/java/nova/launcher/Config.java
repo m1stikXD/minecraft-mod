@@ -19,6 +19,8 @@ final class Config {
         String mcToken = "";
         long mcExpires;
         String refreshToken = "";
+        String type = "msa";
+        String clientToken = "";
     }
 
     String msaClientId = System.getenv("NOVA_MSA_CLIENT_ID") == null ? "" : System.getenv("NOVA_MSA_CLIENT_ID");
