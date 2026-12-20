@@ -729,11 +729,7 @@ public final class Main {
     }
 
     private static void addEly() {
-        String[] opts = {"Через сайт Ely.by", "Логин и пароль", "Отмена"};
-        int c = JOptionPane.showOptionDialog(frame, "Как войти в Ely.by?", "Вход через Ely.by",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
-        if (c == 0) addElyBrowser();
-        else if (c == 1) addElyPassword();
+        addElyPassword(); // как в лаунчере Ely.by: логин и пароль, без регистрации приложений
     }
 
     private static void addElyBrowser() {
