@@ -16,3 +16,16 @@ jar {
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
 }
+
+// Для установщика: тонкий jar + отдельные библиотеки (jpackage соберёт из них exe с встроенной Java)
+tasks.register('thinJar', Jar) {
+    archiveFileName = 'NovaLauncher.jar'
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    from sourceSets.main.output
+    manifest { attributes 'Main-Class': 'nova.launcher.Main' }
+}
+tasks.register('copyLibs', Copy) {
+    from configurations.runtimeClasspath
+    into layout.buildDirectory.dir('dist')
+}
+tasks.register('dist') { dependsOn 'thinJar', 'copyLibs' }
