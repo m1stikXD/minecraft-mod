@@ -29,6 +29,8 @@ final class Config {
     String version = "";
     boolean fabric = true;
     boolean mod = true;
+    String theme = "dark";
+    int accent = 0;
     int active = -1;
     List<Account> accounts = new ArrayList<>();
 

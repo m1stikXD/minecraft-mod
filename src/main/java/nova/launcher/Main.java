@@ -2,9 +2,12 @@ package nova.launcher;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.URI;
@@ -13,11 +16,17 @@ import java.util.List;
 import java.util.Map;
 
 public final class Main {
-    private static final Color BG = new Color(0x121218);
-    private static final Color SIDE = new Color(0x0C0C11);
-    private static final Color CARD = new Color(0x1B1B26);
-    private static final Color ACCENT = new Color(0xB070FF);
-    private static final Color MUTED = new Color(0x8A8A9C);
+    private static Color BG, SIDE, CARD, INPUT, MUTED, ACCENT;
+
+    /** Цвета как у неба в моде. */
+    private static final int[] PALETTE = {0x8B5CF6, 0xF472B6, 0xEF4444, 0xF59E0B, 0xFACC15,
+            0x22C55E, 0x14B8A6, 0x38BDF8, 0x3B82F6, 0xF5F5F5};
+    private static final String[] COLOR_NAMES = {"Фиолетовый", "Розовый", "Красный", "Оранжевый", "Жёлтый",
+            "Зелёный", "Бирюзовый", "Голубой", "Синий", "Белый"};
+    private static final String[] THEME_IDS = {"dark", "light", "black"};
+    private static final String[] THEME_NAMES = {"Тёмная", "Светлая", "Чёрная"};
+    private static String prevLog = "";
+    private static Rectangle prevBounds;
 
     private static final Config cfg = Config.load();
 
@@ -36,18 +45,47 @@ public final class Main {
     private static boolean loading;
 
     public static void main(String[] args) {
-        FlatLaf.setGlobalExtraDefaults(Map.of("@accentColor", "#B070FF"));
-        FlatDarkLaf.setup();
+        applyTheme();
+        SwingUtilities.invokeLater(() -> build("play"));
+    }
+
+    private static void applyTheme() {
+        boolean light = cfg.theme.equals("light");
+        boolean black = cfg.theme.equals("black");
+        int rgb = PALETTE[Math.max(0, Math.min(PALETTE.length - 1, cfg.accent))];
+        ACCENT = new Color(rgb);
+        if (light) {
+            BG = new Color(0xF3F3F8); SIDE = new Color(0xE4E4EE); CARD = Color.WHITE;
+            INPUT = new Color(0xF3F3F8); MUTED = new Color(0x6B6B7A);
+        } else if (black) {
+            BG = new Color(0x000000); SIDE = new Color(0x070709); CARD = new Color(0x111114);
+            INPUT = new Color(0x08080A); MUTED = new Color(0x8A8A9C);
+        } else {
+            BG = new Color(0x121218); SIDE = new Color(0x0C0C11); CARD = new Color(0x1B1B26);
+            INPUT = new Color(0x0C0C11); MUTED = new Color(0x8A8A9C);
+        }
+        FlatLaf.setGlobalExtraDefaults(Map.of("@accentColor", String.format("#%06X", rgb)));
+        if (light) FlatLightLaf.setup(); else FlatDarkLaf.setup();
+        double lum = (0.299 * ((rgb >> 16) & 255) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255)) / 255;
+        UIManager.put("Button.default.foreground", lum > 0.6 ? new Color(0x16161C) : Color.WHITE);
         UIManager.put("Button.arc", 14);
         UIManager.put("Component.arc", 14);
         UIManager.put("TextComponent.arc", 14);
         UIManager.put("ScrollBar.thumbArc", 999);
         UIManager.put("Panel.background", BG);
-        UIManager.put("TextArea.background", new Color(0x0C0C11));
-        UIManager.put("TextField.background", new Color(0x0C0C11));
-        UIManager.put("ComboBox.background", new Color(0x0C0C11));
-        UIManager.put("List.background", new Color(0x0C0C11));
-        SwingUtilities.invokeLater(Main::build);
+        UIManager.put("TextArea.background", INPUT);
+        UIManager.put("TextField.background", INPUT);
+        UIManager.put("ComboBox.background", INPUT);
+        UIManager.put("List.background", INPUT);
+    }
+
+    private static void rebuild(String page) {
+        prevLog = logArea.getText();
+        JFrame old = frame;
+        prevBounds = old.getBounds();
+        applyTheme();
+        build(page);
+        old.dispose();
     }
 
     private static void log(String s) {
@@ -94,7 +132,7 @@ public final class Main {
         return l;
     }
 
-    private static void build() {
+    private static void build(String start) {
         frame = new JFrame("Nova Launcher");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.getContentPane().setBackground(BG);
@@ -133,16 +171,19 @@ public final class Main {
             group.add(b);
             side.add(b);
             side.add(Box.createVerticalStrut(4));
-            if (n[1].equals("play")) b.setSelected(true);
+            if (n[1].equals(start)) b.setSelected(true);
         }
 
+        pages.show(pageHost, start);
         frame.add(side, BorderLayout.WEST);
         frame.add(pageHost, BorderLayout.CENTER);
         frame.setSize(900, 620);
         frame.setMinimumSize(new Dimension(760, 520));
-        frame.setLocationRelativeTo(null);
+        if (prevBounds != null) frame.setBounds(prevBounds);
+        else frame.setLocationRelativeTo(null);
         frame.setVisible(true);
 
+        logArea.setText(prevLog);
         refreshAccounts();
         new Thread(Main::loadVersions, "versions").start();
     }
@@ -253,9 +294,34 @@ public final class Main {
         card.add(muted("Путь к Java (пусто: встроенная в лаунчер)"));
         card.add(java);
 
+        JComboBox<String> themeBox = new JComboBox<>(THEME_NAMES);
+        for (int i = 0; i < THEME_IDS.length; i++) if (THEME_IDS[i].equals(cfg.theme)) themeBox.setSelectedIndex(i);
+        themeBox.addActionListener(e -> {
+            String t = THEME_IDS[themeBox.getSelectedIndex()];
+            if (!t.equals(cfg.theme)) {
+                cfg.msaClientId = id.getText().trim();
+                cfg.javaPath = java.getText().trim();
+                cfg.theme = t;
+                cfg.save();
+                rebuild("settings");
+            }
+        });
+        JPanel dots = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        dots.setOpaque(false);
+        for (int i = 0; i < PALETTE.length; i++) dots.add(new Dot(i, id, java));
+        Round look = new Round(new GridLayout(0, 1, 0, 6), 20, CARD);
+        look.add(muted("Тема"));
+        look.add(themeBox);
+        look.add(muted("Цвет акцента"));
+        look.add(dots);
+
         JPanel wrap = new JPanel(new BorderLayout(0, 12));
         wrap.setOpaque(false);
-        wrap.add(card, BorderLayout.NORTH);
+        JPanel stack = new JPanel(new GridLayout(0, 1, 0, 12));
+        stack.setOpaque(false);
+        stack.add(card);
+        stack.add(look);
+        wrap.add(stack, BorderLayout.NORTH);
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         row.setOpaque(false);
         row.add(save);
@@ -287,6 +353,42 @@ public final class Main {
             });
         } catch (Exception e) {
             log("Не удалось получить список версий: " + e.getMessage());
+        }
+    }
+
+    /** Круглый переключатель цвета акцента. */
+    private static final class Dot extends JComponent {
+        private final int idx;
+
+        Dot(int idx, JTextField id, JTextField java) {
+            this.idx = idx;
+            setPreferredSize(new Dimension(32, 32));
+            setToolTipText(COLOR_NAMES[idx]);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    cfg.msaClientId = id.getText().trim();
+                    cfg.javaPath = java.getText().trim();
+                    cfg.accent = idx;
+                    cfg.save();
+                    rebuild("settings");
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(PALETTE[idx]));
+            g2.fillOval(5, 5, 22, 22);
+            if (cfg.accent == idx) {
+                g2.setColor(UIManager.getColor("Label.foreground"));
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawOval(2, 2, 27, 27);
+            }
+            g2.dispose();
         }
     }
 
