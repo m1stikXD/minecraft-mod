@@ -37,7 +37,8 @@ public final class Main {
     private static DefaultListModel<String> accountModel;
     private static JList<String> accountList;
     private static JComboBox<String> versionBox;
-    private static JCheckBox fabricCheck;
+    private static JComboBox<String> loaderBox;
+    private static final String[] LOADERS = {"vanilla", "fabric", "neoforge"};
     private static JCheckBox modCheck;
     private static JSpinner ramSpin;
     private static JButton playBtn;
@@ -156,10 +157,11 @@ public final class Main {
         pageHost.setBackground(BG);
         pageHost.add(playPage(), "play");
         pageHost.add(accountsPage(), "accounts");
+        pageHost.add(modsPage(), "mods");
         pageHost.add(settingsPage(), "settings");
 
         ButtonGroup group = new ButtonGroup();
-        String[][] nav = {{"Играть", "play"}, {"Аккаунты", "accounts"}, {"Настройки", "settings"}};
+        String[][] nav = {{"Играть", "play"}, {"Моды", "mods"}, {"Аккаунты", "accounts"}, {"Настройки", "settings"}};
         for (String[] n : nav) {
             JToggleButton b = new JToggleButton(n[0]);
             b.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -192,7 +194,8 @@ public final class Main {
     private static JPanel playPage() {
         accountBox = new JComboBox<>();
         versionBox = new JComboBox<>();
-        fabricCheck = new JCheckBox("Fabric", cfg.fabric);
+        loaderBox = new JComboBox<>(new String[]{"Vanilla", "Fabric", "NeoForge"});
+        for (int i = 0; i < LOADERS.length; i++) if (LOADERS[i].equals(cfg.loader)) loaderBox.setSelectedIndex(i);
         modCheck = new JCheckBox("Мод Nova Visuals", cfg.mod);
         ramSpin = new JSpinner(new SpinnerNumberModel(cfg.ramMb, 1024, 32768, 512));
         playBtn = new JButton("ИГРАТЬ");
@@ -211,7 +214,7 @@ public final class Main {
         c.gridx = 1; c.weightx = 1; c.gridwidth = 2; card.add(accountBox, c);
         c.gridx = 0; c.gridy = 1; c.gridwidth = 1; c.weightx = 0; card.add(muted("Версия"), c);
         c.gridx = 1; c.weightx = 1; card.add(versionBox, c);
-        c.gridx = 2; c.weightx = 0; card.add(fabricCheck, c);
+        c.gridx = 2; c.weightx = 0; card.add(loaderBox, c);
         c.gridx = 0; c.gridy = 2; card.add(muted("Память, МБ"), c);
         c.gridx = 1; c.weightx = 1; card.add(ramSpin, c);
         c.gridx = 2; c.weightx = 0; card.add(modCheck, c);
@@ -229,7 +232,7 @@ public final class Main {
         sp.setBorder(BorderFactory.createEmptyBorder());
         page.add(sp, BorderLayout.CENTER);
 
-        fabricCheck.addActionListener(e -> updateModBox());
+        loaderBox.addActionListener(e -> updateModBox());
         versionBox.addActionListener(e -> updateModBox());
         playBtn.addActionListener(e -> play());
         accountBox.addActionListener(e -> {
@@ -239,6 +242,109 @@ public final class Main {
             }
         });
         return page;
+    }
+
+    // ---- страница «Моды» ----
+    private static JPanel modsPage() {
+        JComboBox<String> source = new JComboBox<>(new String[]{"Modrinth", "CurseForge"});
+        JTextField query = new JTextField();
+        query.putClientProperty("JTextField.placeholderText", "Название мода");
+        JButton search = new JButton("Найти");
+        search.putClientProperty("JButton.buttonType", "default");
+        DefaultListModel<Mods.Hit> model = new DefaultListModel<>();
+        JList<Mods.Hit> list = new JList<>(model);
+        list.setFixedCellHeight(52);
+        list.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                Mods.Hit h = (Mods.Hit) v;
+                String d = h.desc().length() > 110 ? h.desc().substring(0, 110) + "…" : h.desc();
+                JLabel lab = (JLabel) super.getListCellRendererComponent(l, "", i, sel, focus);
+                lab.setText("<html><b>" + esc(h.title()) + "</b><br><span style='color:gray'>" + esc(d) + "</span></html>");
+                return lab;
+            }
+        });
+        JButton install = new JButton("Установить выбранный");
+        JButton openDir = new JButton("Открыть папку модов");
+
+        JPanel bar = new JPanel(new BorderLayout(8, 0));
+        bar.setOpaque(false);
+        bar.add(source, BorderLayout.WEST);
+        bar.add(query, BorderLayout.CENTER);
+        bar.add(search, BorderLayout.EAST);
+
+        Round card = new Round(new BorderLayout(0, 10), 20, CARD);
+        card.add(bar, BorderLayout.NORTH);
+        card.add(new JScrollPane(list), BorderLayout.CENTER);
+        card.add(muted("Моды ставятся для версии и загрузчика, выбранных на вкладке «Играть»."), BorderLayout.SOUTH);
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(install);
+        buttons.add(openDir);
+
+        Runnable doSearch = () -> {
+            String mc = (String) versionBox.getSelectedItem();
+            String loader = LOADERS[loaderBox.getSelectedIndex()];
+            if (mc == null || loader.equals("vanilla")) {
+                JOptionPane.showMessageDialog(frame, "На вкладке «Играть» выбери версию и загрузчик Fabric или NeoForge.");
+                return;
+            }
+            String src = (String) source.getSelectedItem();
+            String q = query.getText().trim();
+            log("Ищу «" + q + "» на " + src + "...");
+            new Thread(() -> {
+                try {
+                    List<Mods.Hit> hits = Mods.search(src, cfg.curseKey, q, mc, loader);
+                    SwingUtilities.invokeLater(() -> {
+                        model.clear();
+                        for (Mods.Hit h : hits) model.addElement(h);
+                    });
+                    log("Найдено: " + hits.size());
+                } catch (Exception e) {
+                    log("Ошибка поиска: " + e.getMessage());
+                }
+            }, "mods-search").start();
+        };
+        search.addActionListener(e -> doSearch.run());
+        query.addActionListener(e -> doSearch.run());
+        install.addActionListener(e -> {
+            Mods.Hit h = list.getSelectedValue();
+            String mc = (String) versionBox.getSelectedItem();
+            String loader = LOADERS[loaderBox.getSelectedIndex()];
+            if (h == null || mc == null || loader.equals("vanilla")) return;
+            new Thread(() -> {
+                try {
+                    Mods.install(h, cfg.curseKey, mc, loader, Game.instanceDir(mc, loader).resolve("mods"), Main::log);
+                    log("Готово: " + h.title());
+                } catch (Exception ex) {
+                    log("Ошибка установки: " + ex.getMessage());
+                }
+            }, "mods-install").start();
+        });
+        openDir.addActionListener(e -> {
+            try {
+                String mc = (String) versionBox.getSelectedItem();
+                String loader = LOADERS[loaderBox.getSelectedIndex()];
+                Path dir = Game.instanceDir(mc == null ? "" : mc, loader).resolve("mods");
+                java.nio.file.Files.createDirectories(dir);
+                Desktop.getDesktop().open(dir.toFile());
+            } catch (Exception ex) {
+                log("Не удалось открыть папку: " + ex.getMessage());
+            }
+        });
+
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setBackground(BG);
+        page.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
+        page.add(title("Моды"), BorderLayout.NORTH);
+        page.add(card, BorderLayout.CENTER);
+        page.add(buttons, BorderLayout.SOUTH);
+        return page;
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     // ---- страница «Аккаунты» ----
@@ -279,11 +385,13 @@ public final class Main {
     private static JPanel settingsPage() {
         JTextField id = new JTextField(cfg.msaClientId);
         JTextField java = new JTextField(cfg.javaPath);
+        JTextField curse = new JTextField(cfg.curseKey);
         JButton save = new JButton("Сохранить");
         save.putClientProperty("JButton.buttonType", "default");
         save.addActionListener(e -> {
             cfg.msaClientId = id.getText().trim();
             cfg.javaPath = java.getText().trim();
+            cfg.curseKey = curse.getText().trim();
             cfg.save();
             log("Настройки сохранены.");
         });
@@ -293,6 +401,8 @@ public final class Main {
         card.add(id);
         card.add(muted("Путь к Java (пусто: встроенная в лаунчер)"));
         card.add(java);
+        card.add(muted("API-ключ CurseForge (console.curseforge.com), нужен для поиска модов там"));
+        card.add(curse);
 
         JComboBox<String> themeBox = new JComboBox<>(THEME_NAMES);
         for (int i = 0; i < THEME_IDS.length; i++) if (THEME_IDS[i].equals(cfg.theme)) themeBox.setSelectedIndex(i);
@@ -336,9 +446,9 @@ public final class Main {
     }
 
     private static void updateModBox() {
-        boolean can = fabricCheck.isSelected() && Game.MOD_VERSION.equals(versionBox.getSelectedItem());
+        boolean can = loaderBox.getSelectedIndex() > 0 && Game.MOD_VERSION.equals(versionBox.getSelectedItem());
         modCheck.setEnabled(can);
-        modCheck.setToolTipText(can ? null : "Мод есть только для версии " + Game.MOD_VERSION + " с Fabric");
+        modCheck.setToolTipText(can ? null : "Мод есть только для версии " + Game.MOD_VERSION + " с Fabric или NeoForge");
     }
 
     private static void loadVersions() {
@@ -485,7 +595,7 @@ public final class Main {
             return;
         }
         cfg.version = version;
-        cfg.fabric = fabricCheck.isSelected();
+        cfg.loader = LOADERS[loaderBox.getSelectedIndex()];
         cfg.mod = modCheck.isSelected();
         cfg.ramMb = (Integer) ramSpin.getValue();
         cfg.save();
@@ -503,7 +613,7 @@ public final class Main {
                     Auth.ensureFresh(cfg.msaClientId, acc);
                 }
                 cfg.save();
-                Game.Spec spec = game.prepare(version, cfg.fabric, cfg.mod);
+                Game.Spec spec = game.prepare(version, cfg.loader, cfg.mod);
                 List<String> cmd = game.command(spec, acc, cfg.ramMb, cfg.javaPath, authlib);
                 log("Запускаю игру...");
                 ProcessBuilder pb = new ProcessBuilder(cmd).directory(spec.gameDir.toFile()).redirectErrorStream(true);

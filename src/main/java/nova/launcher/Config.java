@@ -28,6 +28,8 @@ final class Config {
     String javaPath = "";
     String version = "";
     boolean fabric = true;
+    String loader = "fabric";
+    String curseKey = "";
     boolean mod = true;
     String theme = "dark";
     int accent = 0;

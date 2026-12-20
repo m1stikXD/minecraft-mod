@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
@@ -27,8 +29,14 @@ import java.util.zip.ZipFile;
 final class Game {
     static final String MIN_VERSION = "1.16.5";
     static final String MOD_VERSION = "1.21.11";
-    static final String MOD_URL =
+    static final String MOD_URL_FABRIC =
             "https://github.com/m1stikXD/minecraft-mod/releases/download/mod-1.21.11/novavisuals-1.21.11.jar";
+    static final String MOD_URL_NEOFORGE =
+            "https://github.com/m1stikXD/minecraft-mod/releases/download/mod-1.21.11-neoforge/novavisuals-1.21.11-neoforge.jar";
+
+    static Path instanceDir(String mc, String loader) {
+        return Config.ROOT.resolve("instances").resolve(mc + "-" + loader);
+    }
 
     private final Path root = Config.ROOT;
     private final Consumer<String> log;
@@ -146,6 +154,48 @@ final class Game {
         return p;
     }
 
+    private static String defaultJava() {
+        return Path.of(System.getProperty("java.home"), "bin", os().equals("windows") ? "java.exe" : "java").toString();
+    }
+
+    private JsonObject neoforgeProfile(String mc) throws Exception {
+        String[] parts = mc.split("\\.");
+        int minor = Integer.parseInt(parts[1]);
+        int patch = parts.length > 2 ? Integer.parseInt(parts[2]) : 0;
+        if (minor < 20 || (minor == 20 && patch < 2)) throw new Exception("NeoForge есть только для 1.20.2 и новее.");
+        String prefix = minor + "." + patch + ".";
+        String meta = Http.get("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml");
+        Matcher m = Pattern.compile("<version>([^<]+)</version>").matcher(meta);
+        List<String> all = new ArrayList<>();
+        while (m.find()) if (m.group(1).startsWith(prefix)) all.add(m.group(1));
+        if (all.isEmpty()) throw new Exception("Для " + mc + " нет NeoForge.");
+        String chosen = all.get(all.size() - 1);
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (!all.get(i).contains("beta")) {
+                chosen = all.get(i);
+                break;
+            }
+        }
+        String id = "neoforge-" + chosen;
+        Path f = root.resolve("versions").resolve(id).resolve(id + ".json");
+        if (!Files.exists(f)) {
+            log.accept("Устанавливаю NeoForge " + chosen + " (первый раз это долго)...");
+            Path inst = root.resolve("installers").resolve("neoforge-" + chosen + "-installer.jar");
+            Http.download("https://maven.neoforged.net/releases/net/neoforged/neoforge/" + chosen
+                    + "/neoforge-" + chosen + "-installer.jar", inst, null);
+            Path profiles = root.resolve("launcher_profiles.json");
+            if (!Files.exists(profiles)) Files.writeString(profiles, "{\"profiles\":{}}");
+            Process p = new ProcessBuilder(defaultJava(), "-jar", inst.toString(), "--install-client", root.toString())
+                    .redirectErrorStream(true).start();
+            try (var r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = r.readLine()) != null) log.accept(line);
+            }
+            if (p.waitFor() != 0 || !Files.exists(f)) throw new Exception("Установщик NeoForge завершился с ошибкой.");
+        }
+        return JsonParser.parseString(Files.readString(f)).getAsJsonObject();
+    }
+
     private static JsonObject merge(JsonObject parent, JsonObject child) {
         JsonObject r = parent.deepCopy();
         for (var e : child.entrySet()) {
@@ -182,17 +232,21 @@ final class Game {
 
     // ---------- установка ----------
 
-    Spec prepare(String mc, boolean fabric, boolean mod) throws Exception {
+    Spec prepare(String mc, String loader, boolean mod) throws Exception {
         Spec s = new Spec();
         s.mc = mc;
-        log.accept("Версия " + mc + (fabric ? " + Fabric" : ""));
+        log.accept("Версия " + mc + (loader.equals("vanilla") ? "" : " + " + loader));
         JsonObject van = vanilla(mc);
         JsonObject v = van;
         s.versionId = mc;
-        if (fabric) {
+        if (loader.equals("fabric")) {
             JsonObject fp = fabricProfile(mc);
             v = merge(van, fp);
             s.versionId = fp.get("id").getAsString();
+        } else if (loader.equals("neoforge")) {
+            JsonObject np = neoforgeProfile(mc);
+            v = merge(van, np);
+            s.versionId = np.get("id").getAsString();
         }
         s.json = v;
 
@@ -217,9 +271,9 @@ final class Game {
             s.loggingArg = lc.get("argument").getAsString().replace("${path}", lp.toString());
         }
 
-        s.gameDir = root.resolve("instances").resolve(mc + (fabric ? "-fabric" : "-vanilla"));
+        s.gameDir = instanceDir(mc, loader);
         Files.createDirectories(s.gameDir);
-        if (fabric) installMods(s, mc, mod);
+        if (!loader.equals("vanilla")) installMods(s, mc, loader, mod);
         return s;
     }
 
@@ -256,6 +310,7 @@ final class Game {
 
     private Path fetch(JsonObject art) throws Exception {
         Path dest = root.resolve("libraries").resolve(art.get("path").getAsString());
+        if (art.get("url").getAsString().isEmpty()) return dest; // файл создаёт установщик NeoForge
         Http.download(art.get("url").getAsString(), dest, art.has("sha1") ? art.get("sha1").getAsString() : null);
         return dest;
     }
@@ -309,9 +364,21 @@ final class Game {
         }
     }
 
-    private void installMods(Spec s, String mc, boolean mod) throws Exception {
+    private void installMods(Spec s, String mc, String loader, boolean mod) throws Exception {
         Path mods = s.gameDir.resolve("mods");
         Files.createDirectories(mods);
+        if (loader.equals("fabric")) installFabricApi(mods, mc);
+        Path novaJar = mods.resolve("novavisuals.jar");
+        if (mod && mc.equals(MOD_VERSION)) {
+            log.accept("Ставлю мод Nova Visuals...");
+            Files.deleteIfExists(novaJar);
+            Http.download(loader.equals("neoforge") ? MOD_URL_NEOFORGE : MOD_URL_FABRIC, novaJar, null);
+        } else {
+            Files.deleteIfExists(novaJar);
+        }
+    }
+
+    private void installFabricApi(Path mods, String mc) {
         log.accept("Ставлю Fabric API...");
         try {
             String url = "https://api.modrinth.com/v2/project/fabric-api/version?game_versions="
@@ -337,14 +404,6 @@ final class Game {
             }
         } catch (Exception e) {
             log.accept("Не удалось поставить Fabric API: " + e.getMessage());
-        }
-        Path novaJar = mods.resolve("novavisuals.jar");
-        if (mod && mc.equals(MOD_VERSION)) {
-            log.accept("Ставлю мод Nova Visuals...");
-            Files.deleteIfExists(novaJar);
-            Http.download(MOD_URL, novaJar, null);
-        } else {
-            Files.deleteIfExists(novaJar);
         }
     }
 
