@@ -1,0 +1,21 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+version = '2.0.0'
+group = 'com.novavisuals'
+base { archivesName = 'novavisuals-neoforge' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.findProperty('neo_version') ?: '21.11.0-beta'
+    mods {
+        novavisuals {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="novavisuals"
+version="2.0.0"
+displayName="Nova Visuals"
+description="Client-side HUD and visual effects."
+
+[[mixins]]
+config="novavisuals.mixins.json"
+
+[[dependencies.novavisuals]]
+modId="neoforge"
+type="required"
+versionRange="[21.11,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.novavisuals]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.11]"
+ordering="NONE"
+side="CLIENT"
