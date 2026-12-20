@@ -33,6 +33,7 @@ final class Config {
     String loader = "fabric";
     String curseKey = "";
     boolean mod = true;
+    boolean autoUpdate = true;
     String theme = "dark";
     int accent = 0;
     int active = -1;

@@ -48,6 +48,35 @@ public final class Main {
     public static void main(String[] args) {
         applyTheme();
         SwingUtilities.invokeLater(() -> build("play", true));
+        if (cfg.autoUpdate) checkUpdate(false);
+    }
+
+    /** Проверка обновления лаунчера. manual=true: сообщить и «обновлений нет». */
+    private static void checkUpdate(boolean manual) {
+        new Thread(() -> {
+            com.google.gson.JsonObject rel = Updater.check();
+            if (rel == null) {
+                if (manual) log(Updater.current().isEmpty()
+                        ? "Это сборка из исходников, обновления не проверяются."
+                        : "У тебя последняя версия лаунчера.");
+                return;
+            }
+            SwingUtilities.invokeLater(() -> {
+                boolean self = Updater.canSelfUpdate();
+                String text = self ? "Вышла новая версия лаунчера. Обновить сейчас? Лаунчер перезапустится."
+                        : "Вышла новая версия лаунчера. Открыть страницу загрузки?";
+                if (JOptionPane.showConfirmDialog(frame, text, "Обновление Nova Launcher",
+                        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                new Thread(() -> {
+                    try {
+                        if (self) Updater.apply(rel, Main::log);
+                        else if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(URI.create(Updater.PAGE));
+                    } catch (Exception e) {
+                        log("Не удалось обновить: " + e.getMessage() + ". Скачай новую версию вручную: " + Updater.PAGE);
+                    }
+                }, "update").start();
+            });
+        }, "check-update").start();
     }
 
     private static void applyTheme() {
@@ -573,6 +602,15 @@ public final class Main {
             }, "fix-java").start();
         });
         card.add(fixJava);
+        JCheckBox autoUpd = new JCheckBox("Проверять обновления лаунчера при запуске", cfg.autoUpdate);
+        autoUpd.addActionListener(e -> {
+            cfg.autoUpdate = autoUpd.isSelected();
+            cfg.save();
+        });
+        JButton checkNow = new JButton("Проверить обновления сейчас");
+        checkNow.addActionListener(e -> checkUpdate(true));
+        card.add(autoUpd);
+        card.add(checkNow);
         card.add(muted("API-ключ CurseForge (console.curseforge.com), нужен для поиска модов там"));
         card.add(curse);
 

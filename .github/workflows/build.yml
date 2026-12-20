@@ -29,6 +29,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
+      - name: Write build id
+        run: |
+          mkdir -p src/main/resources
+          echo "${{ github.sha }}" > src/main/resources/build.txt
       - name: Build jars
         run: gradle dist --no-daemon
       - name: Make app with bundled Java
