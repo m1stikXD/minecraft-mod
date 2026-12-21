@@ -20,10 +20,10 @@ public final class Zoom {
         }
         if (!zooming) return;
         double target = want ? Math.min(ZOOM_FOV, origFov) : origFov;
-        curFov += (target - curFov) * 0.45;
+        curFov += (target - curFov) * (Feature.ZOOM_SMOOTH.enabled ? 0.45 : 1.0);
         if (Math.abs(target - curFov) < 0.6) curFov = target;
         fov.set((int) Math.round(curFov));
-        sens.set(Math.max(0.0, Math.min(1.0, origSens * (curFov / origFov))));
+        sens.set(Feature.ZOOM_SENS.enabled ? Math.max(0.0, Math.min(1.0, origSens * (curFov / origFov))) : origSens);
         if (!want && curFov == origFov) {
             fov.set((int) Math.round(origFov));
             sens.set(origSens);

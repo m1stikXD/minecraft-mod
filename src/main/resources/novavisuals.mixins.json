@@ -2,6 +2,6 @@
   "required": true,
   "package": "com.novavisuals.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["DayTimeMixin", "FogColorMixin", "TargetGlowMixin", "MinecraftAccessor", "EntityRenderDispatcherMixin", "SoundManagerMixin"],
+  "client": ["DayTimeMixin", "FogColorMixin", "TargetGlowMixin", "MinecraftAccessor", "EntityRenderDispatcherMixin", "SoundManagerMixin", "ChatMixin"],
   "injectors": { "defaultRequire": 1 }
 }

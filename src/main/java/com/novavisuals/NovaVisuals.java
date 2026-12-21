@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals implements ClientModInitializer {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey;
     private static boolean wasOnGround = true;
 
     @Override
@@ -37,6 +37,20 @@ public class NovaVisuals implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.zoom",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, cat));
+        editorKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.editor",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+        profileKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.profile",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+        Binds.menu = menuKey;
+        Binds.zoom = zoomKey;
+        Binds.editor = editorKey;
+        Binds.profile = profileKey;
+
+        HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
+                original -> (graphics, delta) -> {
+                    if (Crosshair.replaces()) Crosshair.draw(graphics, graphics.guiWidth(), graphics.guiHeight());
+                    else original.render(graphics, delta);
+                });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "hud"),
                 (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
@@ -99,6 +113,11 @@ public class NovaVisuals implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Zoom.tick(mc, zoomKey.isDown());
+        RenderTweaks.tick(mc);
+        while (editorKey.consumeClick()) {
+            if (mc.screen == null) mc.setScreen(new HudEditor(null));
+        }
+        while (profileKey.consumeClick()) Profiles.cycleAndLoad(1);
         PudgeHook.tick(mc);
         KillEffects.tick(mc);
         while (menuKey.consumeClick()) {

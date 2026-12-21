@@ -24,6 +24,7 @@ public class HudEditor extends Screen {
             case ARMOR -> Feature.ARMOR_HUD.enabled;
             case TARGET -> Feature.TARGET_HUD.enabled;
             case WATERMARK -> Feature.WATERMARK.enabled;
+            case STATS -> Hud.statsLines(minecraft).size() > 0;
         };
     }
 
