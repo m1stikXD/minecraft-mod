@@ -61,6 +61,9 @@ public class NovaVisuals {
                 Crosshair.draw(e.getGuiGraphics(), e.getGuiGraphics().guiWidth(), e.getGuiGraphics().guiHeight());
             }
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.MouseScrolled.Pre e) -> {
+            if (FastInventory.onScroll(Minecraft.getInstance(), e.getScreen(), e.getScrollDeltaY())) e.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre e) -> {
             Minecraft mc = Minecraft.getInstance();
             invMove(mc);
