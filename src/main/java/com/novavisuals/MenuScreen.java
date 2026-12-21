@@ -58,7 +58,7 @@ public class MenuScreen extends Screen {
         } else if (selected == Feature.Category.MODEL) {
             need = 4 * (cardH + gap) - gap;
         } else if (selected == Feature.Category.EMOTES) {
-            need = 28 + 4 * 28;
+            need = 56 + (Emotes.Emote.values().length + Emotes.customs().size() + 1) / 2 * 28;
         } else if (selected == Feature.Category.PROFILES) {
             need = 106;
         } else if (selected == Feature.Category.BINDS) {
@@ -189,15 +189,28 @@ public class MenuScreen extends Screen {
 
     private void buildEmotes(int cx, int y0, int cardW, int gap) {
         addRenderableWidget(new Selector(cx, y0, cardW * 2 + gap, 22, "Эмоция на клавише",
-                () -> Emotes.selectedEmote().title, Emotes::cycle,
-                "Какая эмоция запускается клавишей «Эмоция» (назначается во вкладке «Клавиши»). Левая кнопка листает вперёд, правая назад."));
-        Emotes.Emote[] all = Emotes.Emote.values();
-        for (int k = 0; k < all.length; k++) {
-            Emotes.Emote e = all[k];
-            addRenderableWidget(new Action(cx + (k % 2) * (cardW + gap), y0 + 28 + (k / 2) * 28, cardW, 22, e.title,
-                    "Запускает эмоцию «" + e.title + "» на несколько секунд. Эффект идёт за тобой при движении, виден только тебе и ни на что не влияет.",
+                Emotes::selectedTitle, Emotes::cycle,
+                "Какая эмоция запускается клавишей «Эмоция» (назначается во вкладке «Клавиши»). Левая кнопка листает вперёд, правая назад. ★ — твои эмоции из редактора."));
+        addRenderableWidget(new Action(cx, y0 + 28, cardW * 2 + gap, 22, "Редактор эмоций",
+                "Создай свою эмоцию: выбери часть тела, покрути углы, добавь несколько кадров, и модель плавно перейдёт между ними. Сохраняется в config/novavisuals/emotes.",
+                () -> minecraft.setScreen(new EmoteEditor(this))));
+        java.util.List<Runnable> plays = new java.util.ArrayList<>();
+        java.util.List<String> titles = new java.util.ArrayList<>();
+        for (Emotes.Emote e : Emotes.Emote.values()) {
+            titles.add(e.title);
+            plays.add(() -> Emotes.play(e));
+        }
+        for (CustomEmote c : Emotes.customs()) {
+            titles.add("★ " + c.name);
+            plays.add(() -> Emotes.playCustom(c));
+        }
+        for (int k = 0; k < titles.size(); k++) {
+            Runnable r = plays.get(k);
+            String t = titles.get(k);
+            addRenderableWidget(new Action(cx + (k % 2) * (cardW + gap), y0 + 56 + (k / 2) * 28, cardW, 22, t,
+                    "Запускает эмоцию «" + t + "» на несколько секунд. Работает и при движении, видна только тебе и ни на что не влияет.",
                     () -> {
-                        Emotes.play(e);
+                        r.run();
                         Config.save();
                     }));
         }

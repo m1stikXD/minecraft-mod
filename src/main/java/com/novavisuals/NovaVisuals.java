@@ -134,7 +134,7 @@ public class NovaVisuals {
         CameraLock.tick(mc);
         Emotes.tick(mc);
         while (emoteKey.consumeClick()) {
-            if (mc.screen == null) Emotes.play(Emotes.selectedEmote());
+            if (mc.screen == null) Emotes.playSelected();
         }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);
