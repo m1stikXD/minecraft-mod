@@ -10,8 +10,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class Hud {
-    private static final int PANEL = 0x90101018;
-    private static final int ACCENT = 0xFFB070FF;
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -26,6 +24,37 @@ public final class Hud {
         String time = effect.isInfiniteDuration() ? "∞" : String.format("%d:%02d", seconds / 60, seconds % 60);
         return effect.getEffect().value().getDisplayName().getString()
                 + " " + (effect.getAmplifier() + 1) + "  " + time;
+    }
+
+    private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    public static java.util.List<String> statsLines(Minecraft mc) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        if (mc.player == null) return l;
+        if (Feature.INFO_CLOCK.enabled) l.add("Время " + java.time.LocalTime.now().format(CLOCK));
+        if (Feature.INFO_DIRECTION.enabled) {
+            String d = switch (mc.player.getDirection()) {
+                case NORTH -> "Север";
+                case SOUTH -> "Юг";
+                case WEST -> "Запад";
+                case EAST -> "Восток";
+                default -> "";
+            };
+            l.add("Смотришь: " + d);
+        }
+        if (Feature.INFO_TOTEMS.enabled || Feature.INFO_POTIONS.enabled) {
+            int totems = 0, potions = 0, splash = 0;
+            var inv = mc.player.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) totems += st.getCount();
+                else if (st.is(net.minecraft.world.item.Items.POTION)) potions += st.getCount();
+                else if (st.is(net.minecraft.world.item.Items.SPLASH_POTION)) splash += st.getCount();
+            }
+            if (Feature.INFO_TOTEMS.enabled) l.add("Тотемы: " + totems);
+            if (Feature.INFO_POTIONS.enabled) l.add("Зелья: " + potions + " / взрывные: " + splash);
+        }
+        return l;
     }
 
     private static String watermarkText(Minecraft mc) {
@@ -62,6 +91,12 @@ public final class Hud {
             }
             case TARGET:
                 return new int[]{width / 2 + 12, height / 2 + 12, 120, 32};
+            case STATS: {
+                int w = 60;
+                var lines = statsLines(mc);
+                for (String t : lines) w = Math.max(w, font.width(t) + 12);
+                return new int[]{4, height / 2 - 20, w, Math.max(14, lines.size() * 11 + 4)};
+            }
             default: {
                 int w = font.width(watermarkText(mc)) + 14;
                 return new int[]{width / 2 - 90, 4, w, 16};
@@ -79,6 +114,19 @@ public final class Hud {
             MenuScreen.roundRect(g, b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2, 6, 0xAAB070FF);
             MenuScreen.roundRect(g, b[0], b[1], b[2], b[3], 5, 0xE0101018);
             g.drawString(mc.font, watermarkText(mc), b[0] + 7, b[1] + 4, 0xFFFFFFFF);
+            HudLayout.end(g);
+        }
+
+        var stats = statsLines(mc);
+        if (!stats.isEmpty()) {
+            int[] b = box(Elem.STATS, mc, width, height);
+            HudLayout.begin(g, Elem.STATS, b[0], b[1]);
+            panel(g, b[0], b[1], b[2], b[3]);
+            int ly = b[1] + 4;
+            for (String t : stats) {
+                g.drawString(mc.font, t, b[0] + 7, ly, 0xFFFFFFFF);
+                ly += 11;
+            }
             HudLayout.end(g);
         }
 
@@ -142,13 +190,13 @@ public final class Hud {
             g.drawString(mc.font, mc.font.plainSubstrByWidth(target.getName().getString(), 108), x + 6, ty + 5, 0xFFFFFFFF);
             g.drawString(mc.font, String.format("%.1f HP", target.getHealth()), x + 6, ty + 16, 0xFFBBBBBB);
             g.fill(x + 6, ty + 27, x + 114, ty + 29, 0xFF333340);
-            g.fill(x + 6, ty + 27, x + 6 + (int) (108 * ratio), ty + 29, ACCENT);
+            g.fill(x + 6, ty + 27, x + 6 + (int) (108 * ratio), ty + 29, Theme.accent());
             HudLayout.end(g);
         }
     }
 
     private static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, PANEL);
-        g.fill(x, y, x + 2, y + h, ACCENT);
+        g.fill(x, y, x + w, y + h, Theme.panel());
+        g.fill(x, y, x + 2, y + h, Theme.accent());
     }
 }

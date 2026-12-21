@@ -13,7 +13,8 @@ import java.util.function.Supplier;
 
 /** Тёмное меню с вкладками слева и карточками модулей справа. */
 public class MenuScreen extends Screen {
-    private static final int ACCENT = 0xFFB070FF;
+    private static int ACCENT = 0xFFB070FF;
+    private static BindRow listening;
     private static final int SIDEBAR_W = 92;
     private static Feature.Category selected = Feature.Category.HUD;
     private boolean needRebuild;
@@ -30,14 +31,15 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        int pw = Math.min(390, width - 20), ph = Math.min(250, height - 20);
+        ACCENT = Theme.accent();
+        int pw = Math.min(390, width - 20), ph = Math.min(340, height - 16);
         int px = (width - pw) / 2, py = (height - ph) / 2;
 
         addRenderableWidget(new Panel(px, py, pw, ph));
 
         int ty = py + 46;
         int tabs = Feature.Category.values().length;
-        int step = Math.max(14, Math.min(25, (ph - 46 - 24) / tabs));
+        int step = Math.max(12, Math.min(25, (ph - 46 - 22) / tabs));
         for (Feature.Category c : Feature.Category.values()) {
             addRenderableWidget(new Tab(px + 8, ty, SIDEBAR_W - 16, step - 3, c, () -> {
                 scroll = 0;
@@ -53,6 +55,14 @@ public class MenuScreen extends Screen {
         int need;
         if (selected == Feature.Category.SOUNDS) {
             need = 122 + cardH + 8 + 22;
+        } else if (selected == Feature.Category.MODEL) {
+            need = 4 * (cardH + gap) - gap;
+        } else if (selected == Feature.Category.PROFILES) {
+            need = 106;
+        } else if (selected == Feature.Category.BINDS) {
+            need = 5 * 28;
+        } else if (selected == Feature.Category.THEME) {
+            need = 80;
         } else {
             int n = 0;
             for (Feature f : Feature.values()) if (f.category == selected) n++;
@@ -99,6 +109,23 @@ public class MenuScreen extends Screen {
                     MenuScreen::applySounds));
             return;
         }
+        int y0 = py + 34 - off;
+        if (selected == Feature.Category.MODEL) {
+            buildModel(cx, y0, cardW, cardH, gap);
+            return;
+        }
+        if (selected == Feature.Category.PROFILES) {
+            buildProfiles(cx, y0, cardW, gap);
+            return;
+        }
+        if (selected == Feature.Category.BINDS) {
+            buildBinds(cx, y0, cardW * 2 + gap);
+            return;
+        }
+        if (selected == Feature.Category.THEME) {
+            buildTheme(cx, y0, cardW, gap);
+            return;
+        }
         int i = 0;
         for (Feature f : Feature.values()) {
             if (f.category != selected) continue;
@@ -118,6 +145,111 @@ public class MenuScreen extends Screen {
                 addRenderableWidget(new Swatch(cx + k * 24, py + 96 - off, k));
             }
         }
+    }
+
+
+    // ---------- вкладки с особой раскладкой ----------
+
+    private void buildModel(int cx, int y0, int cardW, int cardH, int gap) {
+        var o = minecraft.options;
+        Object[][] parts = {
+                {"Плащ", net.minecraft.world.entity.player.PlayerModelPart.CAPE},
+                {"Куртка", net.minecraft.world.entity.player.PlayerModelPart.JACKET},
+                {"Левый рукав", net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE},
+                {"Правый рукав", net.minecraft.world.entity.player.PlayerModelPart.RIGHT_SLEEVE},
+                {"Левая штанина", net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG},
+                {"Правая штанина", net.minecraft.world.entity.player.PlayerModelPart.RIGHT_PANTS_LEG},
+                {"Шапка (слой головы)", net.minecraft.world.entity.player.PlayerModelPart.HAT},
+        };
+        int i = 0;
+        for (Object[] p : parts) {
+            var part = (net.minecraft.world.entity.player.PlayerModelPart) p[1];
+            addRenderableWidget(new Toggle(cx + (i % 2) * (cardW + gap), y0 + (i / 2) * (cardH + gap), cardW, cardH,
+                    (String) p[0], "Слой скина «" + p[0] + "». Это обычная настройка «Модель игрока» из игры: другие игроки видят то, что ты тут выберешь.",
+                    () -> o.isModelPartEnabled(part), v -> o.setModelPart(part, v)));
+            i++;
+        }
+        addRenderableWidget(new Toggle(cx + (i % 2) * (cardW + gap), y0 + (i / 2) * (cardH + gap), cardW, cardH,
+                "Левая рука ведущая", "Меняет ведущую руку, как в настройках игры: предметы и удары будут из левой руки.",
+                () -> o.mainHand().get() == net.minecraft.world.entity.HumanoidArm.LEFT,
+                v -> o.mainHand().set(v ? net.minecraft.world.entity.HumanoidArm.LEFT : net.minecraft.world.entity.HumanoidArm.RIGHT)));
+    }
+
+    private void buildProfiles(int cx, int y0, int cardW, int gap) {
+        int full = cardW * 2 + gap;
+        addRenderableWidget(new Selector(cx, y0, full, 22, "Профиль", Profiles::selectedName, Profiles::cycleSelected,
+                "Выбор сохранённого профиля. Левая кнопка листает вперёд, правая назад. В профиль входят все переключатели, HUD, звуки, небо и тема."));
+        addRenderableWidget(new Action(cx, y0 + 28, cardW, 22, "Загрузить",
+                "Применяет выбранный профиль ко всем настройкам мода.", () -> {
+            String n = Profiles.selectedName();
+            if (Profiles.names().contains(n) && Profiles.load(n)) {
+                Profiles.say(minecraft, "§a[Nova] профиль загружен: " + n);
+                rebuildWidgets();
+            }
+        }));
+        addRenderableWidget(new Action(cx + cardW + gap, y0 + 28, cardW, 22, "Сохранить в выбранный",
+                "Записывает текущие настройки поверх выбранного профиля.", () -> {
+            String n = Profiles.selectedName();
+            if (Profiles.names().contains(n) && Profiles.save(n))
+                Profiles.say(minecraft, "§a[Nova] профиль сохранён: " + n);
+        }));
+        addRenderableWidget(new Action(cx, y0 + 54, cardW, 22, "Создать новый",
+                "Сохраняет текущие настройки как новый профиль. Название «Профиль N» можно изменить, переименовав файл в папке профилей.", () -> {
+            String n = Profiles.uniqueName();
+            if (Profiles.save(n)) {
+                Profiles.say(minecraft, "§a[Nova] создан профиль: " + n);
+                Profiles.cycleSelected(1000);
+            }
+        }));
+        addRenderableWidget(new Action(cx + cardW + gap, y0 + 54, cardW, 22, "Удалить",
+                "Удаляет выбранный профиль. Текущие настройки не меняются.", () -> {
+            String n = Profiles.selectedName();
+            if (Profiles.names().contains(n) && Profiles.delete(n))
+                Profiles.say(minecraft, "§e[Nova] профиль удалён: " + n);
+        }));
+        addRenderableWidget(new Action(cx, y0 + 80, full, 22, "Открыть папку профилей",
+                "Профили лежат в обычных файлах .properties. Их можно копировать, переименовывать и отправлять друзьям: положи файл в эту папку.",
+                () -> net.minecraft.util.Util.getPlatform().openPath(Profiles.dir())));
+    }
+
+    private void buildBinds(int cx, int y0, int full) {
+        String[] labels = {"Открыть меню", "Зум", "Редактор HUD", "Следующий профиль"};
+        String[] tips = {"Клавиша открытия этого меню.", "Пока клавиша зажата, камера приближается.",
+                "Открывает редактор HUD без захода в меню. По умолчанию не назначена.",
+                "Переключает на следующий сохранённый профиль настроек. По умолчанию не назначена."};
+        var all = Binds.all();
+        for (int k = 0; k < all.size() && k < labels.length; k++) {
+            addRenderableWidget(new BindRow(cx, y0 + k * 28, full, 22, labels[k], tips[k], all.get(k)));
+        }
+        addRenderableWidget(new Action(cx, y0 + all.size() * 28, full, 22, "Сбросить клавиши мода",
+                "Возвращает стандартные клавиши мода.", () -> {
+            for (var m : Binds.all()) m.setKey(m.getDefaultKey());
+            net.minecraft.client.KeyMapping.resetMapping();
+            minecraft.options.save();
+        }));
+    }
+
+    private void buildTheme(int cx, int y0, int cardW, int gap) {
+        for (int k = 0; k < Theme.COLORS.length; k++) {
+            addRenderableWidget(new ThemeSwatch(cx + k * 24, y0 + 14, k));
+        }
+        addRenderableWidget(new Selector(cx, y0 + 52, cardW * 2 + gap, 22, "Прозрачность панелей HUD",
+                () -> Theme.ALPHA_NAMES[Theme.alphaIndex], d -> Theme.cycleAlpha(d),
+                "Насколько прозрачны фоны плашек HUD. Левая кнопка делает прозрачнее, правая плотнее."));
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (listening != null) {
+            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                listening.mapping.setKey(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(event.key()));
+                net.minecraft.client.KeyMapping.resetMapping();
+                minecraft.options.save();
+            }
+            listening = null;
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     @Override
@@ -172,6 +304,21 @@ public class MenuScreen extends Screen {
             if (child instanceof Action ac && ac.isMouseOver(mx, my)) {
                 title = ac.label;
                 desc = ac.tip;
+                break;
+            }
+            if (child instanceof Toggle tg && tg.isMouseOver(mx, my)) {
+                title = tg.label;
+                desc = tg.tip;
+                break;
+            }
+            if (child instanceof BindRow br && br.isMouseOver(mx, my)) {
+                title = br.label;
+                desc = br.tip;
+                break;
+            }
+            if (child instanceof ThemeSwatch ts && ts.isMouseOver(mx, my)) {
+                title = Theme.NAMES[ts.index];
+                desc = "Нажми, чтобы сделать этот цвет акцентом меню и HUD.";
                 break;
             }
             if (child instanceof Swatch sw && sw.isMouseOver(mx, my)) {
@@ -281,6 +428,9 @@ public class MenuScreen extends Screen {
 
             g.drawString(font, selected.title, x + SIDEBAR_W + 12, y + 14, 0xFFFFFFFF);
             g.fill(x + SIDEBAR_W + 12, y + 26, x + SIDEBAR_W + 12 + font.width(selected.title), y + 27, ACCENT);
+            if (selected == Feature.Category.THEME) {
+                g.drawString(font, "Акцентный цвет меню и HUD", x + SIDEBAR_W + 12, y + 36, 0xFF8A8A9C);
+            }
             if (selected == Feature.Category.SKY) {
                 g.drawString(font, "Цвет неба и тумана", x + SIDEBAR_W + 12, y + 80, 0xFF8A8A9C);
             }
@@ -450,6 +600,104 @@ public class MenuScreen extends Screen {
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             run.run();
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class Toggle extends ClipWidget {
+        final String label, tip;
+        private final java.util.function.BooleanSupplier get;
+        private final java.util.function.Consumer<Boolean> set;
+
+        Toggle(int x, int y, int w, int h, String label, String tip, java.util.function.BooleanSupplier get,
+               java.util.function.Consumer<Boolean> set) {
+            super(x, y, w, h, Component.literal(label));
+            this.label = label;
+            this.tip = tip;
+            this.get = get;
+            this.set = set;
+        }
+
+        @Override
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
+            var font = Minecraft.getInstance().font;
+            boolean on = get.getAsBoolean();
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            if (on) roundRect(g, x - 1, y - 1, w + 2, h + 2, 7, 0x88B070FF);
+            roundRect(g, x, y, w, h, 6, isHoveredOrFocused() ? 0xFF262634 : 0xFF1B1B26);
+            g.drawString(font, font.plainSubstrByWidth(label, w - 46), x + 8, y + (h - 8) / 2, on ? 0xFFFFFFFF : 0xFF8A8A9C);
+            int tw = 24, th = 12, tx = x + w - tw - 8, ty = y + (h - th) / 2;
+            roundRect(g, tx, ty, tw, th, 6, on ? ACCENT : 0xFF33333F);
+            int k = th - 4;
+            roundRect(g, on ? tx + tw - k - 2 : tx + 2, ty + 2, k, k, k / 2, 0xFFFFFFFF);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            set.accept(!get.getAsBoolean());
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class BindRow extends ClipWidget {
+        final String label, tip;
+        final net.minecraft.client.KeyMapping mapping;
+
+        BindRow(int x, int y, int w, int h, String label, String tip, net.minecraft.client.KeyMapping mapping) {
+            super(x, y, w, h, Component.literal(label));
+            this.label = label;
+            this.tip = tip;
+            this.mapping = mapping;
+        }
+
+        @Override
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
+            var font = Minecraft.getInstance().font;
+            roundRect(g, getX(), getY(), getWidth(), getHeight(), 6, isHoveredOrFocused() ? 0xFF262634 : 0xFF1B1B26);
+            g.drawString(font, label, getX() + 8, getY() + (getHeight() - 8) / 2, 0xFF8A8A9C);
+            String v = listening == this ? "нажми клавишу..." : mapping.getTranslatedKeyMessage().getString();
+            g.drawString(font, v, getX() + getWidth() - 8 - font.width(v), getY() + (getHeight() - 8) / 2,
+                    listening == this ? 0xFFFFFFFF : ACCENT);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            listening = this;
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput out) {
+        }
+    }
+
+    private static final class ThemeSwatch extends ClipWidget {
+        final int index;
+
+        ThemeSwatch(int x, int y, int index) {
+            super(x, y, 18, 18, Component.literal(Theme.NAMES[index]));
+            this.index = index;
+        }
+
+        @Override
+        protected void draw(GuiGraphics g, int mx, int my, float delta) {
+            boolean on = Theme.colorIndex == index;
+            if (on || isHoveredOrFocused()) {
+                roundRect(g, getX() - 2, getY() - 2, 22, 22, 6, on ? 0xFFFFFFFF : 0x88FFFFFF);
+            }
+            roundRect(g, getX(), getY(), 18, 18, 5, 0xFF000000 | Theme.COLORS[index]);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            Theme.setColor(index);
+            ACCENT = Theme.accent();
+            Config.save();
         }
 
         @Override

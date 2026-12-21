@@ -27,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey;
     private static boolean wasOnGround = true;
 
     public NovaVisuals(IEventBus modBus, ModContainer container) {
@@ -35,10 +35,18 @@ public class NovaVisuals {
         KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
         menuKey = new KeyMapping("key.novavisuals.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat);
         zoomKey = new KeyMapping("key.novavisuals.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, cat);
+        editorKey = new KeyMapping("key.novavisuals.editor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
+        profileKey = new KeyMapping("key.novavisuals.profile", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
+        Binds.menu = menuKey;
+        Binds.zoom = zoomKey;
+        Binds.editor = editorKey;
+        Binds.profile = profileKey;
 
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.register(menuKey);
             e.register(zoomKey);
+            e.register(editorKey);
+            e.register(profileKey);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerBelowAll(Identifier.fromNamespaceAndPath(ID, "skygrade"),
@@ -47,6 +55,12 @@ public class NovaVisuals {
                     (graphics, delta) -> Hud.render(graphics, graphics.guiWidth(), graphics.guiHeight()));
         });
 
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) -> {
+            if (Crosshair.replaces() && e.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR)) {
+                e.setCanceled(true);
+                Crosshair.draw(e.getGuiGraphics(), e.getGuiGraphics().guiWidth(), e.getGuiGraphics().guiHeight());
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre e) -> {
             Minecraft mc = Minecraft.getInstance();
             invMove(mc);
@@ -104,6 +118,11 @@ public class NovaVisuals {
 
     private static void tick(Minecraft mc) {
         Zoom.tick(mc, zoomKey.isDown());
+        RenderTweaks.tick(mc);
+        while (editorKey.consumeClick()) {
+            if (mc.screen == null) mc.setScreen(new HudEditor(null));
+        }
+        while (profileKey.consumeClick()) Profiles.cycleAndLoad(1);
         PudgeHook.tick(mc);
         KillEffects.tick(mc);
         while (menuKey.consumeClick()) {

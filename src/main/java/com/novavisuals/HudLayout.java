@@ -8,7 +8,7 @@ import java.util.Properties;
 public final class HudLayout {
     public enum Elem {
         INFO("FPS и координаты"), EFFECTS("Эффекты"), TARGET_NAME("Ник над хотбаром"),
-        ARMOR("Броня"), TARGET("Информация о цели"), WATERMARK("Плашка клиента");
+        ARMOR("Броня"), TARGET("Информация о цели"), WATERMARK("Плашка клиента"), STATS("Часы и счётчики");
 
         public final String title;
 
