@@ -48,6 +48,8 @@ public class NovaVisuals implements ClientModInitializer {
 
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof AbstractContainerScreen<?>) {
+                net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen)
+                        .register((s, graphics, mx, my, delta) -> ShulkerPreview.render(graphics, s, mx, my));
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen)
                         .register((s, mx, my, hs, vs) -> !FastInventory.onScroll(Minecraft.getInstance(), s, vs));
             }
