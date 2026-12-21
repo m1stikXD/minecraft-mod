@@ -16,9 +16,28 @@ public abstract class PlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V",
             at = @At("RETURN"), require = 0)
     private void nova$emote(AvatarRenderState st, CallbackInfo ci) {
+        var mc = Minecraft.getInstance();
+        float[] cp = Emotes.customPose(st.ageInTicks);
+        if (cp != null) {
+            if (mc.player == null || st.id != mc.player.getId()) return;
+            float cw = Emotes.customWeight();
+            boolean mv = !Emotes.previewing() && mc.player.getDeltaMovement().horizontalDistanceSqr() > 0.0004;
+            PlayerModel pm = (PlayerModel) (Object) this;
+            ModelPart[] parts = {pm.head, pm.body, pm.rightArm, pm.leftArm, pm.rightLeg, pm.leftLeg};
+            for (int i = 0; i < 6; i++) {
+                if (mv && i >= 4) continue;
+                blend(parts[i], cp[i * 3], cp[i * 3 + 1], cp[i * 3 + 2], cw, false);
+            }
+            sync(pm.head, pm.hat, "hat");
+            sync(pm.body, pm.jacket, "jacket");
+            sync(pm.rightArm, pm.rightSleeve, "right_sleeve");
+            sync(pm.leftArm, pm.leftSleeve, "left_sleeve");
+            sync(pm.rightLeg, pm.rightPants, "right_pants");
+            sync(pm.leftLeg, pm.leftPants, "left_pants");
+            return;
+        }
         var e = Emotes.active();
         float w = Emotes.weight();
-        var mc = Minecraft.getInstance();
         if (e == null || w <= 0 || mc.player == null || st.id != mc.player.getId()) return;
         PlayerModel m = (PlayerModel) (Object) this;
         float t = Emotes.time(st.ageInTicks);

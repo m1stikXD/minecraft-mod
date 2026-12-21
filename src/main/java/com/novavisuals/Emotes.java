@@ -48,12 +48,88 @@ public final class Emotes {
     private static int left;
     private static int age;
 
+    private static java.util.List<CustomEmote> customs;
+
+    public static java.util.List<CustomEmote> customs() {
+        if (customs == null) customs = CustomEmote.loadAll();
+        return customs;
+    }
+
+    public static void reloadCustoms() {
+        customs = CustomEmote.loadAll();
+    }
+
     public static Emote selectedEmote() {
         return Emote.values()[Math.floorMod(selected, Emote.values().length)];
     }
 
+    private static int count() {
+        return Emote.values().length + customs().size();
+    }
+
+    public static String selectedTitle() {
+        int i = Math.floorMod(selected, count());
+        return i < Emote.values().length ? Emote.values()[i].title : "★ " + customs().get(i - Emote.values().length).name;
+    }
+
+    public static void playSelected() {
+        int i = Math.floorMod(selected, count());
+        if (i < Emote.values().length) play(Emote.values()[i]);
+        else playCustom(customs().get(i - Emote.values().length));
+    }
+
     public static void cycle(int d) {
-        selected = Math.floorMod(selected + d, Emote.values().length);
+        selected = Math.floorMod(selected + d, count());
+    }
+
+    // ---- свои эмоции из редактора ----
+    private static CustomEmote customActive;
+    private static float[] previewPose;
+
+    public static void playCustom(CustomEmote e) {
+        active = null;
+        customActive = e;
+        left = e.duration();
+        age = 0;
+        startAge = Float.NaN;
+        thirdPerson(true);
+    }
+
+    /** Редактор показывает выбранный кадр на модели игрока (радианы) или null. */
+    public static void setPreview(float[] pose) {
+        previewPose = pose;
+    }
+
+    public static boolean playingCustom() {
+        return customActive != null;
+    }
+
+    public static boolean previewing() {
+        return previewPose != null;
+    }
+
+    public static float[] customPose(float ageInTicks) {
+        if (previewPose != null) return previewPose;
+        if (customActive != null) return customActive.pose(time(ageInTicks));
+        return null;
+    }
+
+    public static float customWeight() {
+        if (previewPose != null) return 1f;
+        if (customActive == null) return 0f;
+        return Math.min(1f, Math.min(age / 6f, left / 6f));
+    }
+
+    public static void thirdPerson(boolean on) {
+        var mc = Minecraft.getInstance();
+        if (on) {
+            if (mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON) {
+                prevCam = net.minecraft.client.CameraType.FIRST_PERSON;
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            }
+        } else {
+            restoreCamera(mc);
+        }
     }
 
     private static int total;
@@ -101,6 +177,16 @@ public final class Emotes {
     }
 
     public static void tick(Minecraft mc) {
+        if (previewPose != null) return;
+        if (customActive != null) {
+            if (mc.player == null || --left <= 0) {
+                customActive = null;
+                restoreCamera(mc);
+                return;
+            }
+            age++;
+            return;
+        }
         if (active == null || mc.player == null || mc.level == null) {
             active = null;
             restoreCamera(mc);
