@@ -67,7 +67,7 @@ public class MenuScreen extends Screen {
             int n = 0;
             for (Feature f : Feature.values()) if (f.category == selected) n++;
             need = (n + 1) / 2 * (cardH + gap) - gap;
-            if (selected == Feature.Category.HUD) need += gap + 22;
+            if (selected == Feature.Category.HUD || selected == Feature.Category.EFFECTS) need += gap + 22;
             if (selected == Feature.Category.SKY) need = Math.max(need, 96 - 34 + 18);
         }
         int view = ph - 34 - 10;
@@ -139,6 +139,12 @@ public class MenuScreen extends Screen {
                     "Редактор HUD",
                     "Открывает редактор: перетаскивай элементы HUD мышью, колёсиком меняй размер, правой кнопкой сбрасывай.",
                     () -> minecraft.setScreen(new HudEditor(this))));
+        }
+        if (selected == Feature.Category.EFFECTS) {
+            int rows = (i + 1) / 2;
+            addRenderableWidget(new Selector(cx, py + 34 - off + rows * (cardH + gap), cardW * 2 + gap, 22,
+                    "Цвет подписей предметов", ItemLabels::colorName, ItemLabels::cycle,
+                    "Цвет названия на подписях над предметами. «По редкости» красит как в игре: обычные белые, редкие жёлтые, эпические фиолетовые. Левая кнопка листает вперёд, правая назад."));
         }
         if (selected == Feature.Category.SKY) {
             for (int k = 0; k < SkyGrade.COLORS.length; k++) {
