@@ -57,10 +57,12 @@ public class MenuScreen extends Screen {
             need = 122 + cardH + 8 + 22;
         } else if (selected == Feature.Category.MODEL) {
             need = 4 * (cardH + gap) - gap;
+        } else if (selected == Feature.Category.EMOTES) {
+            need = 28 + 4 * 28;
         } else if (selected == Feature.Category.PROFILES) {
             need = 106;
         } else if (selected == Feature.Category.BINDS) {
-            need = 6 * 28;
+            need = 7 * 28;
         } else if (selected == Feature.Category.THEME) {
             need = 80;
         } else {
@@ -112,6 +114,10 @@ public class MenuScreen extends Screen {
         int y0 = py + 34 - off;
         if (selected == Feature.Category.MODEL) {
             buildModel(cx, y0, cardW, cardH, gap);
+            return;
+        }
+        if (selected == Feature.Category.EMOTES) {
+            buildEmotes(cx, y0, cardW, gap);
             return;
         }
         if (selected == Feature.Category.PROFILES) {
@@ -181,6 +187,22 @@ public class MenuScreen extends Screen {
                 v -> o.mainHand().set(v ? net.minecraft.world.entity.HumanoidArm.LEFT : net.minecraft.world.entity.HumanoidArm.RIGHT)));
     }
 
+    private void buildEmotes(int cx, int y0, int cardW, int gap) {
+        addRenderableWidget(new Selector(cx, y0, cardW * 2 + gap, 22, "Эмоция на клавише",
+                () -> Emotes.selectedEmote().title, Emotes::cycle,
+                "Какая эмоция запускается клавишей «Эмоция» (назначается во вкладке «Клавиши»). Левая кнопка листает вперёд, правая назад."));
+        Emotes.Emote[] all = Emotes.Emote.values();
+        for (int k = 0; k < all.length; k++) {
+            Emotes.Emote e = all[k];
+            addRenderableWidget(new Action(cx + (k % 2) * (cardW + gap), y0 + 28 + (k / 2) * 28, cardW, 22, e.title,
+                    "Запускает эмоцию «" + e.title + "» на несколько секунд. Эффект идёт за тобой при движении, виден только тебе и ни на что не влияет.",
+                    () -> {
+                        Emotes.play(e);
+                        Config.save();
+                    }));
+        }
+    }
+
     private void buildProfiles(int cx, int y0, int cardW, int gap) {
         int full = cardW * 2 + gap;
         addRenderableWidget(new Selector(cx, y0, full, 22, "Профиль", Profiles::selectedName, Profiles::cycleSelected,
@@ -219,11 +241,12 @@ public class MenuScreen extends Screen {
     }
 
     private void buildBinds(int cx, int y0, int full) {
-        String[] labels = {"Открыть меню", "Зум", "Редактор HUD", "Следующий профиль", "Фиксация камеры"};
+        String[] labels = {"Открыть меню", "Зум", "Редактор HUD", "Следующий профиль", "Фиксация камеры", "Эмоция"};
         String[] tips = {"Клавиша открытия этого меню.", "Пока клавиша зажата, камера приближается.",
                 "Открывает редактор HUD без захода в меню. По умолчанию не назначена.",
                 "Переключает на следующий сохранённый профиль настроек. По умолчанию не назначена.",
-                "Замораживает камеру: мышь не поворачивает обзор, пока не нажмёшь ещё раз."};
+                "Замораживает камеру: мышь не поворачивает обзор, пока не нажмёшь ещё раз.",
+                "Запускает выбранную эмоцию (выбор во вкладке «Эмоции»). Эффект идёт за тобой при движении и виден только тебе."};
         var all = Binds.all();
         for (int k = 0; k < all.size() && k < labels.length; k++) {
             addRenderableWidget(new BindRow(cx, y0 + k * 28, full, 22, labels[k], tips[k], all.get(k)));

@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals implements ClientModInitializer {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey;
     private static boolean wasOnGround = true;
 
     @Override
@@ -43,6 +43,9 @@ public class NovaVisuals implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
         lockKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.lock",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, cat));
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.emote",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, cat));
+        Binds.emote = emoteKey;
         Binds.lock = lockKey;
         Binds.menu = menuKey;
         Binds.zoom = zoomKey;
@@ -128,6 +131,10 @@ public class NovaVisuals implements ClientModInitializer {
         RenderTweaks.tick(mc);
         FastInventory.tick(mc);
         CameraLock.tick(mc);
+        Emotes.tick(mc);
+        while (emoteKey.consumeClick()) {
+            if (mc.screen == null) Emotes.play(Emotes.selectedEmote());
+        }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);
         while (editorKey.consumeClick()) {

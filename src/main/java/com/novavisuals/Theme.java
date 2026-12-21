@@ -38,10 +38,12 @@ public final class Theme {
         } catch (NumberFormatException ignored) {
         }
         ItemLabels.load(p);
+        Emotes.load(p);
     }
 
     public static void save(Properties p) {
         ItemLabels.save(p);
+        Emotes.save(p);
         p.setProperty("THEME_COLOR", String.valueOf(colorIndex));
         p.setProperty("THEME_ALPHA", String.valueOf(alphaIndex));
     }

@@ -141,7 +141,7 @@ public enum Feature {
     public enum Category {
         HUD("HUD"), EFFECTS("Эффекты"), KILL("Убийство"), SOUNDS("Звуки"), OPTIMIZATION("Оптимизация"), WORLD("Мир"), SKY("Небо"), PLAYER("Игрок"),
         CHAT("Чат"), CROSSHAIR("Прицел"), RENDER("Рендер"), CAMERA("Камера"), INFO("Информация"),
-        MODEL("Модель"), PROFILES("Профили"), BINDS("Клавиши"), THEME("Тема");
+        MODEL("Модель"), EMOTES("Эмоции"), PROFILES("Профили"), BINDS("Клавиши"), THEME("Тема");
 
         public final String title;
 
