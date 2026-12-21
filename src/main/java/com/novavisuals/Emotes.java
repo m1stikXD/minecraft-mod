@@ -27,7 +27,7 @@ public final class Emotes {
         public final String title;
         final ParticleOptions particle;
         final int pattern; // 0 — взлёт вокруг тела, 1 — падает сверху, 2 — кольцо над головой
-        final int pose;    // 0 — только частицы, >0 — настоящая анимация модели игрока
+        public final int pose;    // 0 — только частицы, >0 — настоящая анимация модели игрока
         final int duration;
 
         Emote(String title, ParticleOptions particle, int pattern) {
