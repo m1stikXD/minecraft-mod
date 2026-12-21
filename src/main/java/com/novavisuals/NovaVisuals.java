@@ -64,6 +64,8 @@ public class NovaVisuals {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.MouseScrolled.Pre e) -> {
             if (FastInventory.onScroll(Minecraft.getInstance(), e.getScreen(), e.getScrollDeltaY())) e.setCanceled(true);
         });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) ->
+                ShulkerPreview.render(e.getGuiGraphics(), e.getScreen(), e.getMouseX(), e.getMouseY()));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre e) -> {
             Minecraft mc = Minecraft.getInstance();
             invMove(mc);
