@@ -143,8 +143,8 @@ public class MenuScreen extends Screen {
         if (selected == Feature.Category.EFFECTS) {
             int rows = (i + 1) / 2;
             addRenderableWidget(new Selector(cx, py + 34 - off + rows * (cardH + gap), cardW * 2 + gap, 22,
-                    "Цвет подписей предметов", ItemLabels::colorName, ItemLabels::cycle,
-                    "Цвет названия на подписях над предметами. «По редкости» красит как в игре: обычные белые, редкие жёлтые, эпические фиолетовые. Левая кнопка листает вперёд, правая назад."));
+                    "Цвет подписей", ItemLabels::colorName, ItemLabels::cycle,
+                    "Цвет подписей над предметами и над сундуками с шалкерами. «По редкости»: у предметов цвет как в игре (обычные белые, редкие жёлтые, эпические фиолетовые), у хранилищ цвет темы. Левая кнопка листает вперёд, правая назад."));
         }
         if (selected == Feature.Category.SKY) {
             for (int k = 0; k < SkyGrade.COLORS.length; k++) {

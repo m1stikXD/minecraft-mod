@@ -122,6 +122,7 @@ public class NovaVisuals implements ClientModInitializer {
         Zoom.tick(mc, zoomKey.isDown());
         RenderTweaks.tick(mc);
         FastInventory.tick(mc);
+        StorageLabels.tick(mc);
         while (editorKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new HudEditor(null));
         }

@@ -39,6 +39,11 @@ public final class ItemLabels {
         p.setProperty("ITEM_LABEL_COLOR", String.valueOf(colorIndex));
     }
 
+    /** Цвет подписей хранилищ: выбранный цвет или акцент темы, если выбрано «По редкости». */
+    public static int storageColor() {
+        return colorIndex == 0 ? Theme.accent() : 0xFF000000 | Theme.COLORS[colorIndex - 1];
+    }
+
     private static int titleColor(ItemStack st) {
         if (colorIndex > 0) return 0xFF000000 | Theme.COLORS[colorIndex - 1];
         Integer c = st.getRarity().color().getColor();
