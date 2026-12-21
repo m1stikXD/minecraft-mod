@@ -119,6 +119,7 @@ public class NovaVisuals {
     private static void tick(Minecraft mc) {
         Zoom.tick(mc, zoomKey.isDown());
         RenderTweaks.tick(mc);
+        FastInventory.tick(mc);
         while (editorKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new HudEditor(null));
         }
