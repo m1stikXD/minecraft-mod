@@ -37,9 +37,11 @@ public final class Theme {
             alphaIndex = Math.max(0, Math.min(ALPHAS.length - 1, Integer.parseInt(p.getProperty("THEME_ALPHA", "1"))));
         } catch (NumberFormatException ignored) {
         }
+        ItemLabels.load(p);
     }
 
     public static void save(Properties p) {
+        ItemLabels.save(p);
         p.setProperty("THEME_COLOR", String.valueOf(colorIndex));
         p.setProperty("THEME_ALPHA", String.valueOf(alphaIndex));
     }

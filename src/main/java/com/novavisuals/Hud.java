@@ -108,6 +108,8 @@ public final class Hud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
 
+        if (Feature.ITEM_LABELS.enabled) ItemLabels.render(g, width, height);
+
         if (Feature.WATERMARK.enabled) {
             int[] b = box(Elem.WATERMARK, mc, width, height);
             HudLayout.begin(g, Elem.WATERMARK, b[0], b[1]);
