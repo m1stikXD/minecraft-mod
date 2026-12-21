@@ -109,6 +109,7 @@ public final class Hud {
         if (mc.player == null || mc.options.hideGui) return;
 
         if (Feature.ITEM_LABELS.enabled) ItemLabels.render(g, width, height);
+        StorageLabels.render(g, width, height);
 
         if (Feature.WATERMARK.enabled) {
             int[] b = box(Elem.WATERMARK, mc, width, height);
