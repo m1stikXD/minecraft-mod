@@ -17,15 +17,6 @@ jobs:
         with:
           gradle-version: '9.2.0'
       - run: gradle build --no-daemon
-      - name: Inspect MC classes (temporary)
-        run: |
-          J=$(find ~/.gradle -name "*.jar" -path "*minecraftMaven*" 2>/dev/null | grep -v sources | head -20)
-          echo "$J"
-          for jar in $J; do
-            for c in net.minecraft.client.model.player.PlayerModel net.minecraft.client.model.HumanoidModel net.minecraft.client.renderer.entity.state.AvatarRenderState net.minecraft.client.renderer.entity.state.PlayerRenderState net.minecraft.client.renderer.entity.state.HumanoidRenderState net.minecraft.client.renderer.entity.state.EntityRenderState net.minecraft.client.renderer.entity.player.AvatarRenderer net.minecraft.client.renderer.entity.player.PlayerRenderer net.minecraft.client.model.geom.ModelPart; do
-              javap -p -cp "$jar" $c 2>/dev/null && echo "== found $c in $jar"
-            done
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: novavisuals-1.21.11
