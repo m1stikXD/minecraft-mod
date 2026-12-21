@@ -46,6 +46,13 @@ public class NovaVisuals implements ClientModInitializer {
         Binds.editor = editorKey;
         Binds.profile = profileKey;
 
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof AbstractContainerScreen<?>) {
+                net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseScroll(screen)
+                        .register((s, mx, my, hs, vs) -> !FastInventory.onScroll(Minecraft.getInstance(), s, vs));
+            }
+        });
+
         HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
                 original -> (graphics, delta) -> {
                     if (Crosshair.replaces()) Crosshair.draw(graphics, graphics.guiWidth(), graphics.guiHeight());

@@ -4,7 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
 
@@ -43,5 +47,57 @@ public final class FastInventory {
         if (DONE.add(slot.index)) {
             mc.gameMode.handleInventoryMouseClick(sc.getMenu().containerId, slot.index, 0, ClickType.QUICK_MOVE, mc.player);
         }
+    }
+
+    private static void click(Minecraft mc, AbstractContainerScreen<?> sc, Slot slot, int button) {
+        mc.gameMode.handleInventoryMouseClick(sc.getMenu().containerId, slot.index, button, ClickType.PICKUP, mc.player);
+    }
+
+    private static boolean same(ItemStack a, ItemStack b) {
+        return ItemStack.isSameItemSameComponents(a, b);
+    }
+
+    /** Колесо мыши над ячейкой. Возвращает true, если событие обработано. */
+    public static boolean onScroll(Minecraft mc, Screen screen, double dy) {
+        if (!Feature.MT_SCROLL.enabled || dy == 0 || mc.player == null || mc.gameMode == null) return false;
+        if (!(screen instanceof AbstractContainerScreen<?> sc) || screen instanceof CreativeModeInventoryScreen) return false;
+        if (!sc.getMenu().getCarried().isEmpty()) return false;
+        Slot h = sc.getSlotUnderMouse();
+        if (h == null || h instanceof ResultSlot || !h.hasItem()) return false;
+        boolean up = (dy > 0) != Feature.MT_SCROLL_INVERT.enabled;
+        boolean hoverPlayer = h.container instanceof Inventory;
+        ItemStack hs = h.getItem();
+
+        if (up) { // один предмет из ячейки в другую часть окна
+            Slot target = null;
+            for (Slot s : sc.getMenu().slots) {
+                if (s == h || s instanceof ResultSlot || (s.container instanceof Inventory) == hoverPlayer || !s.mayPlace(hs)) continue;
+                if (s.hasItem()) {
+                    ItemStack t = s.getItem();
+                    if (same(t, hs) && t.getCount() < Math.min(t.getMaxStackSize(), s.getMaxStackSize(t))) {
+                        target = s;
+                        break;
+                    }
+                } else if (target == null) {
+                    target = s;
+                }
+            }
+            if (target == null) return false;
+            click(mc, sc, h, 0);
+            click(mc, sc, target, 1);
+            click(mc, sc, h, 0);
+            return true;
+        }
+        // вниз: подтянуть один такой же предмет из другой части окна в эту ячейку
+        if (hs.getCount() >= hs.getMaxStackSize()) return false;
+        for (Slot s : sc.getMenu().slots) {
+            if (s == h || s instanceof ResultSlot || (s.container instanceof Inventory) == hoverPlayer || !s.hasItem()) continue;
+            if (!same(s.getItem(), hs)) continue;
+            click(mc, sc, s, 0);
+            click(mc, sc, h, 1);
+            click(mc, sc, s, 0);
+            return true;
+        }
+        return false;
     }
 }
