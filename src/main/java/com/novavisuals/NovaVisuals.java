@@ -27,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey;
     private static boolean wasOnGround = true;
 
     public NovaVisuals(IEventBus modBus, ModContainer container) {
@@ -38,6 +38,8 @@ public class NovaVisuals {
         editorKey = new KeyMapping("key.novavisuals.editor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
         profileKey = new KeyMapping("key.novavisuals.profile", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
         lockKey = new KeyMapping("key.novavisuals.lock", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, cat);
+        emoteKey = new KeyMapping("key.novavisuals.emote", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, cat);
+        Binds.emote = emoteKey;
         Binds.lock = lockKey;
         Binds.menu = menuKey;
         Binds.zoom = zoomKey;
@@ -50,6 +52,7 @@ public class NovaVisuals {
             e.register(editorKey);
             e.register(profileKey);
             e.register(lockKey);
+            e.register(emoteKey);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerBelowAll(Identifier.fromNamespaceAndPath(ID, "skygrade"),
@@ -129,6 +132,10 @@ public class NovaVisuals {
         RenderTweaks.tick(mc);
         FastInventory.tick(mc);
         CameraLock.tick(mc);
+        Emotes.tick(mc);
+        while (emoteKey.consumeClick()) {
+            if (mc.screen == null) Emotes.play(Emotes.selectedEmote());
+        }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);
         while (editorKey.consumeClick()) {
