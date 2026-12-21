@@ -148,7 +148,7 @@ public class EmoteEditor extends Screen {
             status = "";
         }
         layout();
-        int accent = MenuScreen.ACCENT;
+        int accent = Theme.accent();
         int ph = btns.get(btns.size() - 1).y() + 26 - PY;
         MenuScreen.roundRect(g, PX, PY, PW, ph, 8, 0xE0101018);
         g.drawString(font, "Редактор эмоций", PX + 8, PY + 8, 0xFFFFFFFF);
@@ -185,7 +185,7 @@ public class EmoteEditor extends Screen {
         int ty = y + 10;
         g.fill(x, ty, x + w, ty + 4, 0xFF2A2040);
         int kx = x + Math.round((v - min) / (max - min) * w);
-        g.fill(x, ty, kx, ty + 4, MenuScreen.ACCENT);
+        g.fill(x, ty, kx, ty + 4, Theme.accent());
         g.fill(kx - 2, ty - 3, kx + 2, ty + 7, 0xFFFFFFFF);
     }
 
