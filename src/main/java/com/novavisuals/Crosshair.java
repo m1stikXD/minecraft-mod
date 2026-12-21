@@ -7,13 +7,17 @@ import net.minecraft.world.phys.EntityHitResult;
 
 /** Свой прицел. Рисуется вместо стандартного, когда включён «Свой прицел». */
 public final class Crosshair {
+    private static boolean firstPerson() {
+        return Minecraft.getInstance().options.getCameraType().isFirstPerson();
+    }
+
     public static boolean replaces() {
-        return Feature.CROSS_CUSTOM.enabled;
+        return Feature.CROSS_CUSTOM.enabled || (Feature.CROSS_THIRD.enabled && !firstPerson());
     }
 
     public static void draw(GuiGraphics g, int w, int h) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
+        if (mc.player == null || mc.options.hideGui || (!firstPerson() && !Feature.CROSS_THIRD.enabled)) return;
         int cx = w / 2, cy = h / 2;
         int color = Theme.accent();
         if (Feature.CROSS_TARGET.enabled && mc.hitResult instanceof EntityHitResult hit

@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals implements ClientModInitializer {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey;
     private static boolean wasOnGround = true;
 
     @Override
@@ -41,6 +41,9 @@ public class NovaVisuals implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
         profileKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.profile",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+        lockKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.lock",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, cat));
+        Binds.lock = lockKey;
         Binds.menu = menuKey;
         Binds.zoom = zoomKey;
         Binds.editor = editorKey;
@@ -124,6 +127,8 @@ public class NovaVisuals implements ClientModInitializer {
         Zoom.tick(mc, zoomKey.isDown());
         RenderTweaks.tick(mc);
         FastInventory.tick(mc);
+        CameraLock.tick(mc);
+        while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);
         while (editorKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new HudEditor(null));
