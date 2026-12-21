@@ -34,7 +34,7 @@ public final class FastInventory {
             return;
         }
         AbstractContainerScreen<?> sc = (AbstractContainerScreen<?>) mc.screen;
-        Slot slot = sc.getSlotUnderMouse();
+        Slot slot = ((com.novavisuals.mixin.ContainerScreenAccessor) sc).novavisuals$hoveredSlot();
         if (!wasDown) { // момент нажатия: обычный Shift-клик по этой ячейке сделала сама игра
             wasDown = true;
             boolean shift = InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT)
@@ -62,7 +62,7 @@ public final class FastInventory {
         if (!Feature.MT_SCROLL.enabled || dy == 0 || mc.player == null || mc.gameMode == null) return false;
         if (!(screen instanceof AbstractContainerScreen<?> sc) || screen instanceof CreativeModeInventoryScreen) return false;
         if (!sc.getMenu().getCarried().isEmpty()) return false;
-        Slot h = sc.getSlotUnderMouse();
+        Slot h = ((com.novavisuals.mixin.ContainerScreenAccessor) sc).novavisuals$hoveredSlot();
         if (h == null || h instanceof ResultSlot || !h.hasItem()) return false;
         boolean up = (dy > 0) != Feature.MT_SCROLL_INVERT.enabled;
         boolean hoverPlayer = h.container instanceof Inventory;
