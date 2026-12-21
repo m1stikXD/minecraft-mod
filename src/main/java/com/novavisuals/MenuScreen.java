@@ -60,7 +60,7 @@ public class MenuScreen extends Screen {
         } else if (selected == Feature.Category.PROFILES) {
             need = 106;
         } else if (selected == Feature.Category.BINDS) {
-            need = 5 * 28;
+            need = 6 * 28;
         } else if (selected == Feature.Category.THEME) {
             need = 80;
         } else {
@@ -219,10 +219,11 @@ public class MenuScreen extends Screen {
     }
 
     private void buildBinds(int cx, int y0, int full) {
-        String[] labels = {"Открыть меню", "Зум", "Редактор HUD", "Следующий профиль"};
+        String[] labels = {"Открыть меню", "Зум", "Редактор HUD", "Следующий профиль", "Фиксация камеры"};
         String[] tips = {"Клавиша открытия этого меню.", "Пока клавиша зажата, камера приближается.",
                 "Открывает редактор HUD без захода в меню. По умолчанию не назначена.",
-                "Переключает на следующий сохранённый профиль настроек. По умолчанию не назначена."};
+                "Переключает на следующий сохранённый профиль настроек. По умолчанию не назначена.",
+                "Замораживает камеру: мышь не поворачивает обзор, пока не нажмёшь ещё раз."};
         var all = Binds.all();
         for (int k = 0; k < all.size() && k < labels.length; k++) {
             addRenderableWidget(new BindRow(cx, y0 + k * 28, full, 22, labels[k], tips[k], all.get(k)));

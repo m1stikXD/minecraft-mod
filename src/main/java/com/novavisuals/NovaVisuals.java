@@ -27,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey;
     private static boolean wasOnGround = true;
 
     public NovaVisuals(IEventBus modBus, ModContainer container) {
@@ -37,6 +37,8 @@ public class NovaVisuals {
         zoomKey = new KeyMapping("key.novavisuals.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, cat);
         editorKey = new KeyMapping("key.novavisuals.editor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
         profileKey = new KeyMapping("key.novavisuals.profile", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat);
+        lockKey = new KeyMapping("key.novavisuals.lock", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, cat);
+        Binds.lock = lockKey;
         Binds.menu = menuKey;
         Binds.zoom = zoomKey;
         Binds.editor = editorKey;
@@ -47,6 +49,7 @@ public class NovaVisuals {
             e.register(zoomKey);
             e.register(editorKey);
             e.register(profileKey);
+            e.register(lockKey);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerBelowAll(Identifier.fromNamespaceAndPath(ID, "skygrade"),
@@ -125,6 +128,8 @@ public class NovaVisuals {
         Zoom.tick(mc, zoomKey.isDown());
         RenderTweaks.tick(mc);
         FastInventory.tick(mc);
+        CameraLock.tick(mc);
+        while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);
         while (editorKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new HudEditor(null));
