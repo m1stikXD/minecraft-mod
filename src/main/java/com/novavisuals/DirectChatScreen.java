@@ -22,6 +22,9 @@ public class DirectChatScreen extends Screen {
     private final Screen parent;
     private final String nick;
     private int x0, y0, scroll;
+    private static int offX, offY;
+    private boolean dragging;
+    private int grabX, grabY;
     private EditBox input;
 
     private record Row(FormattedCharSequence text, int color, DirectChat.Line file) {
@@ -42,14 +45,18 @@ public class DirectChatScreen extends Screen {
 
     @Override
     protected void init() {
-        x0 = (width - W) / 2;
-        y0 = (height - H) / 2;
+        place();
         input = new EditBox(font, x0 + 12, y0 + H - 50, W - 24 - 80, 18, Component.literal("Сообщение"));
         input.setMaxLength(300);
         input.setHint(Component.literal("Сообщение, Enter — отправить"));
         addRenderableWidget(input);
         setFocused(input);
         input.setFocused(true);
+    }
+
+    private void place() {
+        x0 = Math.max(-W + 80, Math.min(width - 80, (width - W) / 2 + offX));
+        y0 = Math.max(0, Math.min(height - 40, (height - H) / 2 + offY));
     }
 
     @Override
@@ -94,6 +101,9 @@ public class DirectChatScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         renderBackground(g, mx, my, delta);
+        place();
+        input.setX(x0 + 12);
+        input.setY(y0 + H - 50);
         DirectChat.unread.remove(nick);
         buildRows();
         int accent = Theme.accent();
@@ -160,7 +170,29 @@ public class DirectChatScreen extends Screen {
                 }
             }
         }
+        if (event.button() == 0 && mx >= x0 && mx < x0 + W && my >= y0 && my < y0 + 32) {
+            dragging = true; // тянем окно за заголовок
+            grabX = (int) mx - x0;
+            grabY = (int) my - y0;
+            return true;
+        }
         return super.mouseClicked(event, doubled);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            offX = (int) event.x() - grabX - (width - W) / 2;
+            offY = (int) event.y() - grabY - (height - H) / 2;
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
+        return super.mouseReleased(event);
     }
 
     @Override

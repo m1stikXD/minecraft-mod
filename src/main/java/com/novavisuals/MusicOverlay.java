@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Оверлей поверх игры (как в Steam): игра продолжает идти, внутри — музыка и сервисы. Открывается Shift + клавиша оверлея. */
 public class MusicOverlay extends Screen {
-    private static final int W = 490, H = 250;
+    private int W = 420, H = 250;
     /** Открывает экран браузера. Задаёт Fabric-версия мода, на NeoForge его нет (null). */
     public static java.util.function.Consumer<Screen> browserOpener;
     private static final Feature.Category[] CATS = java.util.Arrays.stream(Feature.Category.values())
@@ -20,13 +20,97 @@ public class MusicOverlay extends Screen {
                     && c != Feature.Category.BINDS && c != Feature.Category.THEME).toArray(Feature.Category[]::new);
     private static int cat, setScroll;
     private final java.util.Map<Btn, Feature> featureBtns = new java.util.HashMap<>();
-    private static int tab;
     private static int scroll;
     private int x0, y0;
-    private int dragVol = -1;
+    private int dragVol = -1, dragVolWin = -1;
+    private int dragWin = -1, dragOffX, dragOffY;
     private EditBox idBox;
 
-    private static final String[] TABS = {"Музыка", "Spotify", "SoundCloud", "Браузер", "Друзья", "Настройки"};
+    /** Окна оверлея: 0 музыка, 1 Spotify, 2 SoundCloud, 3 настройки. Положение и открытость помнятся до выхода из игры. */
+    private int cur;
+    private static final String[] TITLES = {"Музыка", "Spotify", "SoundCloud", "Настройки мода"};
+    private static final boolean[] open = new boolean[4];
+    private static final boolean[] placed = new boolean[4];
+    private static final int[] wx = new int[4], wy = new int[4];
+    private static final List<Integer> zorder = new ArrayList<>();
+
+    private int winW(int id) {
+        return id == 3 ? 490 : 420;
+    }
+
+    private int winH(int id) {
+        return switch (id) {
+            case 1 -> 232;
+            case 2 -> 172;
+            default -> 250;
+        };
+    }
+
+    private void select(int id) {
+        cur = id;
+        W = winW(id);
+        H = winH(id);
+        x0 = wx[id];
+        y0 = wy[id];
+    }
+
+    private void raise(int id) {
+        zorder.remove(Integer.valueOf(id));
+        zorder.add(id);
+    }
+
+    private void openWin(int id) {
+        if (!placed[id]) {
+            int n = 0;
+            for (boolean o : open) if (o) n++;
+            wx[id] = Math.max(0, (width - winW(id)) / 2 + n * 26 - 40);
+            wy[id] = Math.max(0, (height - winH(id)) / 2 + n * 26 - 40);
+            placed[id] = true;
+        }
+        open[id] = true;
+        raise(id);
+    }
+
+    private void clampWin(int id) {
+        wx[id] = Math.max(-winW(id) + 80, Math.min(width - 80, wx[id]));
+        wy[id] = Math.max(0, Math.min(height - 40, wy[id]));
+    }
+
+    /** Верхнее окно под курсором или -1. */
+    private int topAt(double mx, double my) {
+        for (int i = zorder.size() - 1; i >= 0; i--) {
+            int id = zorder.get(i);
+            if (open[id] && mx >= wx[id] && mx < wx[id] + winW(id) && my >= wy[id] && my < wy[id] + winH(id)) return id;
+        }
+        return -1;
+    }
+
+    private record Dock(String label, int win, Runnable run) {
+    }
+
+    private List<Dock> dock() {
+        List<Dock> d = new ArrayList<>();
+        d.add(new Dock("Музыка", 0, () -> toggleWin(0)));
+        d.add(new Dock("Spotify", 1, () -> toggleWin(1)));
+        d.add(new Dock("SoundCloud", 2, () -> toggleWin(2)));
+        d.add(new Dock("Браузер", -1, () -> openBrowser(null)));
+        d.add(new Dock("Друзья", -1, () -> minecraft.setScreen(new FriendsScreen(this))));
+        d.add(new Dock("Настройки", 3, () -> toggleWin(3)));
+        return d;
+    }
+
+    private void toggleWin(int id) {
+        if (open[id]) open[id] = false;
+        else openWin(id);
+    }
+
+    private int dockX(int i) {
+        return (width - 6 * 92) / 2 + i * 92;
+    }
+
+    private int dockY() {
+        return height - 30;
+    }
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -42,15 +126,14 @@ public class MusicOverlay extends Screen {
 
     @Override
     protected void init() {
-        x0 = (width - W) / 2;
-        y0 = (height - H) / 2;
         MusicPlayer.scan();
         Spotify.load();
-        idBox = new EditBox(font, x0 + 16, y0 + 66, W - 32, 18, Component.literal("Client ID"));
+        idBox = new EditBox(font, 0, 0, 380, 18, Component.literal("Client ID"));
         idBox.setMaxLength(64);
         idBox.setHint(Component.literal("Spotify Client ID"));
         idBox.setValue(Spotify.clientId);
         addRenderableWidget(idBox);
+        for (int id = 0; id < 4; id++) if (open[id]) clampWin(id);
     }
 
     @Override
@@ -65,13 +148,10 @@ public class MusicOverlay extends Screen {
 
     private void layout() {
         btns.clear();
-        for (int i = 0; i < TABS.length; i++) {
-            int k = i;
-            btns.add(new Btn(x0 + 12 + i * 74, y0 + 10, 70, 18, TABS[i], () -> tab = k));
-        }
-        btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
+        final int me = cur;
+        btns.add(new Btn(x0 + W - 28, y0 + 8, 16, 18, "x", () -> open[me] = false));
         int y = y0 + 38;
-        if (tab == 0) {
+        if (cur == 0) {
             btns.add(new Btn(x0 + 16, y + 40, 40, 18, "<<", () -> MusicPlayer.next(-1)));
             btns.add(new Btn(x0 + 60, y + 40, 80, 18, MusicPlayer.playing && !MusicPlayer.paused ? "Пауза" : "Играть", MusicPlayer::toggle));
             btns.add(new Btn(x0 + 144, y + 40, 40, 18, ">>", () -> MusicPlayer.next(1)));
@@ -83,25 +163,20 @@ public class MusicOverlay extends Screen {
                 int idx = scroll + i;
                 btns.add(new Btn(x0 + 16, y + 92 + i * 18, W - 32, 16, "", () -> MusicPlayer.play(idx)));
             }
-        } else if (tab == 1) {
+        } else if (cur == 1) {
             if (Spotify.connected) {
                 btns.add(new Btn(x0 + 16, y + 54, 40, 18, "<<", Spotify::previous));
                 btns.add(new Btn(x0 + 60, y + 54, 80, 18, Spotify.isPlaying ? "Пауза" : "Играть", Spotify::toggle));
                 btns.add(new Btn(x0 + 144, y + 54, 40, 18, ">>", Spotify::next));
                 btns.add(new Btn(x0 + W - 116, y + 54, 100, 18, "Выйти", Spotify::logout));
+                btns.add(new Btn(x0 + 190, y + 54, 108, 18, "Сайт Spotify", () -> openBrowser("https://open.spotify.com")));
             } else {
                 btns.add(new Btn(x0 + 16, y + 52, 160, 18, "Войти через Spotify", () -> Spotify.login(idBox.getValue())));
+                btns.add(new Btn(x0 + 16, y + 72, 250, 18, "Открыть сайт Spotify в браузере", () -> openBrowser("https://open.spotify.com")));
             }
-        } else if (tab == 2) {
+        } else if (cur == 2) {
             btns.add(new Btn(x0 + 16, y + 100, 200, 18, "Открыть в браузере оверлея",
                     () -> openBrowser("https://soundcloud.com")));
-        } else if (tab == 3) {
-            if (browserOpener != null) btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть браузер", () -> openBrowser(null)));
-        } else if (tab == 4) {
-            btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть список друзей", () -> minecraft.setScreen(new FriendsScreen(this))));
-            for (Status s : Status.values()) {
-                btns.add(new Btn(x0 + 16 + s.ordinal() * 150, y + 120, 144, 18, s.title, () -> Presence.setStatus(s)));
-            }
         } else {
             buildSettings(y);
         }
@@ -168,13 +243,48 @@ public class MusicOverlay extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         renderBackground(g, mx, my, delta);
-        layout();
+        idBox.visible = false;
+        idBox.active = false;
+        int hoverWin = topAt(mx, my);
+        for (int id : new ArrayList<>(zorder)) {
+            if (!open[id]) continue;
+            select(id);
+            layout();
+            drawWindow(g, mx, my, delta, hoverWin == id);
+        }
+        // нижняя панель с кнопками
         int accent = Theme.accent();
-        MenuScreen.roundRect(g, x0 - 1, y0 - 1, W + 2, H + 2, 9, 0xFF2C2C3C);
-        MenuScreen.roundRect(g, x0, y0, W, H, 8, 0xF0101018);
-        idBox.visible = tab == 1 && !Spotify.connected;
-        idBox.active = idBox.visible;
+        int dy = dockY();
+        boolean overDock = false;
+        List<Dock> dk = dock();
+        MenuScreen.roundRect(g, dockX(0) - 8, dy - 6, 6 * 92 + 12, 32, 9, 0xE0101018);
+        for (int i = 0; i < dk.size(); i++) {
+            Dock d = dk.get(i);
+            int bx = dockX(i);
+            boolean hov = mx >= bx && mx < bx + 88 && my >= dy && my < dy + 20 && hoverWin < 0;
+            boolean on = d.win() >= 0 && open[d.win()];
+            MenuScreen.roundRect(g, bx, dy, 88, 20, 6, on ? accent : hov ? 0xFF3A2C5A : 0xFF2A2040);
+            g.drawCenteredString(font, d.label(), bx + 44, dy + 6, 0xFFFFFFFF);
+        }
+        String hint = "Shift + " + (Binds.overlay != null ? Binds.overlay.getTranslatedKeyMessage().getString() : "Tab")
+                + " или Esc: закрыть оверлей. Окна двигаются за заголовок. Игра идёт дальше.";
+        g.drawCenteredString(font, hint, width / 2, 8, 0xFFB0B0C0);
+    }
 
+    private void drawWindow(GuiGraphics g, int mx, int my, float delta, boolean top) {
+        int tab = cur == 3 ? 5 : cur;
+        int accent = Theme.accent();
+        MenuScreen.roundRect(g, x0 - 1, y0 - 1, W + 2, H + 2, 9, top ? 0xFF4A3C7A : 0xFF2C2C3C);
+        MenuScreen.roundRect(g, x0, y0, W, H, 8, 0xF2101018);
+        g.drawString(font, TITLES[cur], x0 + 14, y0 + 13, 0xFFFFFFFF);
+        g.fill(x0 + 8, y0 + 30, x0 + W - 8, y0 + 31, 0xFF22222E);
+        if (cur == 1) {
+            idBox.setX(x0 + 16);
+            idBox.setY(y0 + 66);
+            idBox.setWidth(W - 32);
+            idBox.visible = !Spotify.connected;
+            idBox.active = idBox.visible;
+        }
         int y = y0 + 38;
         if (tab == 0) {
             String cur = MusicPlayer.current();
@@ -228,7 +338,7 @@ public class MusicOverlay extends Screen {
             text(g, "«Не беспокоить» ещё и глушит уведомления мода.", x0 + 16, y + 158, 0xFFB0B0C0);
         } else if (tab == 5) {
             Feature hover = null;
-            for (var e : featureBtns.entrySet()) if (e.getKey().hit(mx, my)) hover = e.getValue();
+            for (var e : featureBtns.entrySet()) if (top && e.getKey().hit(mx, my)) hover = e.getValue();
             String d = hover != null ? hover.desc : "Наведи на функцию, чтобы увидеть описание. Клик включает или выключает. Ползунки и цвета есть в полном меню.";
             int ly = y + 26 + 6 * 20 + 2;
             for (var line : font.split(Component.literal(d), W - 32)) {
@@ -247,8 +357,8 @@ public class MusicOverlay extends Screen {
         }
 
         for (Btn b : btns) {
-            boolean sel = b.y() == y0 + 10 && b.w() == 70 && b.label().equals(TABS[tab]);
-            boolean hov = b.hit(mx, my);
+            boolean sel = false;
+            boolean hov = top && b.hit(mx, my);
             if (b.label().isEmpty()) {
                 int idx = scroll + (b.y() - (y + 92)) / 18;
                 boolean curRow = idx == MusicPlayer.index && MusicPlayer.playing;
@@ -267,9 +377,7 @@ public class MusicOverlay extends Screen {
             if (on) g.fill(b.x() + 2, b.y() + 4, b.x() + 4, b.y() + b.h() - 4, accent);
             g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);
         }
-        super.render(g, mx, my, delta); // поле Client ID
-        String hint = "Shift + " + (Binds.overlay != null ? Binds.overlay.getTranslatedKeyMessage().getString() : "Tab") + " или Esc: закрыть оверлей. Игра идёт дальше.";
-        g.drawCenteredString(font, hint, width / 2, y0 + H + 6, 0xFFB0B0C0);
+        if (cur == 1 && idBox.visible) idBox.render(g, mx, my, delta);
     }
 
     private boolean volumeArea(double mx, double my, int y) {
@@ -277,12 +385,12 @@ public class MusicOverlay extends Screen {
     }
 
     private int volY() {
-        return tab == 0 ? y0 + 38 + 78 : y0 + 38 + 114;
+        return cur == 0 ? y0 + 38 + 78 : y0 + 38 + 114;
     }
 
     private void setVol(double mx, boolean commit) {
         double v = Math.max(0, Math.min(1, (mx - (x0 + 16)) / 150.0));
-        if (tab == 0) {
+        if (cur == 0) {
             MusicPlayer.volume = (float) v;
         } else if (commit) {
             Spotify.setVolume((int) Math.round(v * 100));
@@ -294,26 +402,64 @@ public class MusicOverlay extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        if (event.button() == 0) {
-            for (Btn b : new ArrayList<>(btns)) {
-                if (b.hit(mx, my)) {
-                    idBox.setFocused(false);
-                    b.run().run();
-                    return true;
-                }
-            }
-            if ((tab == 0 || (tab == 1 && Spotify.connected && Spotify.volume >= 0)) && volumeArea(mx, my, volY())) {
-                dragVol = tab;
-                setVol(mx, false);
+        if (event.button() != 0) return true;
+        // нижняя панель
+        List<Dock> dk = dock();
+        for (int i = 0; i < dk.size(); i++) {
+            int bx = dockX(i);
+            if (mx >= bx && mx < bx + 88 && my >= dockY() && my < dockY() + 20) {
+                idBox.setFocused(false);
+                dk.get(i).run().run();
                 return true;
             }
         }
-        return super.mouseClicked(event, doubleClick);
+        int hit = topAt(mx, my);
+        if (hit < 0) {
+            idBox.setFocused(false);
+            return true;
+        }
+        raise(hit);
+        select(hit);
+        layout();
+        for (Btn b : new ArrayList<>(btns)) {
+            if (b.hit(mx, my)) {
+                idBox.setFocused(false);
+                b.run().run();
+                return true;
+            }
+        }
+        if (cur == 1 && idBox.visible && mx >= idBox.getX() && mx < idBox.getX() + idBox.getWidth()
+                && my >= idBox.getY() && my < idBox.getY() + idBox.getHeight()) {
+            setFocused(idBox);
+            idBox.setFocused(true);
+            idBox.mouseClicked(event, doubleClick);
+            return true;
+        }
+        idBox.setFocused(false);
+        if ((cur == 0 || (cur == 1 && Spotify.connected && Spotify.volume >= 0)) && volumeArea(mx, my, volY())) {
+            dragVol = cur;
+            dragVolWin = cur;
+            setVol(mx, false);
+            return true;
+        }
+        if (my < y0 + 30) { // заголовок: тянем окно
+            dragWin = hit;
+            dragOffX = (int) mx - x0;
+            dragOffY = (int) my - y0;
+        }
+        return true;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragWin >= 0) {
+            wx[dragWin] = (int) event.x() - dragOffX;
+            wy[dragWin] = (int) event.y() - dragOffY;
+            clampWin(dragWin);
+            return true;
+        }
         if (dragVol >= 0) {
+            select(dragVolWin);
             setVol(event.x(), false);
             return true;
         }
@@ -322,18 +468,23 @@ public class MusicOverlay extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragVol == 1) setVol(event.x(), true);
+        if (dragVol == 1) {
+            select(1);
+            setVol(event.x(), true);
+        }
         dragVol = -1;
+        dragWin = -1;
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        if (tab == 0) {
+        int hit = topAt(mx, my);
+        if (hit == 0) {
             scroll = Math.max(0, Math.min(Math.max(0, MusicPlayer.tracks.size() - 5), scroll - (int) Math.signum(sy)));
             return true;
         }
-        if (tab == 5) {
+        if (hit == 3) {
             setScroll = Math.max(0, setScroll - (int) Math.signum(sy));
             return true;
         }
