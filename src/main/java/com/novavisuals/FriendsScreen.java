@@ -18,6 +18,9 @@ public class FriendsScreen extends Screen {
     private static int scroll;
     private final Screen parent;
     private int x0, y0;
+    private static int offX, offY;
+    private boolean dragging;
+    private int grabX, grabY;
     private EditBox box, urlBox, keyBox;
     private String notice = "";
 
@@ -38,8 +41,7 @@ public class FriendsScreen extends Screen {
     @Override
     protected void init() {
         Friends.ensure();
-        x0 = (width - W) / 2;
-        y0 = (height - H) / 2;
+        place();
         box = new EditBox(font, x0 + 16, y0 + 62, 150, 18, Component.literal("Ник"));
         box.setMaxLength(16);
         addRenderableWidget(box);
@@ -54,6 +56,11 @@ public class FriendsScreen extends Screen {
         keyBox.setHint(Component.literal("Ключ сервера (пароль)"));
         keyBox.setValue(Presence.key);
         addRenderableWidget(keyBox);
+    }
+
+    private void place() {
+        x0 = Math.max(-W + 80, Math.min(width - 80, (width - W) / 2 + offX));
+        y0 = Math.max(0, Math.min(height - 40, (height - H) / 2 + offY));
     }
 
     @Override
@@ -171,6 +178,13 @@ public class FriendsScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         renderBackground(g, mx, my, delta);
+        place();
+        box.setX(x0 + 16);
+        box.setY(y0 + 62);
+        urlBox.setX(x0 + 16);
+        urlBox.setY(y0 + 62);
+        keyBox.setX(x0 + 16);
+        keyBox.setY(y0 + 96);
         layout();
         int accent = Theme.accent();
         MenuScreen.roundRect(g, x0 - 1, y0 - 1, W + 2, H + 2, 9, 0xFF2C2C3C);
@@ -266,7 +280,33 @@ public class FriendsScreen extends Screen {
                 }
             }
         }
+        if (event.button() == 0 && mx0(event) >= x0 && mx0(event) < x0 + W && event.y() >= y0 && event.y() < y0 + 34) {
+            dragging = true; // тянем окно за верхнюю полосу
+            grabX = (int) event.x() - x0;
+            grabY = (int) event.y() - y0;
+            return true;
+        }
         return super.mouseClicked(event, doubled);
+    }
+
+    private static double mx0(MouseButtonEvent e) {
+        return e.x();
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            offX = (int) event.x() - grabX - (width - W) / 2;
+            offY = (int) event.y() - grabY - (height - H) / 2;
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
+        return super.mouseReleased(event);
     }
 
     @Override

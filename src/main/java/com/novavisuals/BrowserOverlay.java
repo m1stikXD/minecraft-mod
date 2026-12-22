@@ -26,6 +26,11 @@ public class BrowserOverlay extends Screen {
     private final Screen parent;
     private EditBox urlBox;
     private int wx, wy, ww, wh, cx, cy, cw, ch;
+    private static int offX, offY;
+    private static double zoom;
+    private boolean dragging;
+    private int grabX, grabY;
+    private int sc = 1;
     private String error = "";
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
@@ -43,20 +48,26 @@ public class BrowserOverlay extends Screen {
 
     @Override
     protected void init() {
-        wx = 16;
-        wy = 16;
-        ww = width - 32;
-        wh = height - 32;
-        cx = wx + 4;
-        cy = wy + 30;
-        cw = ww - 8;
-        ch = wh - 34;
-        urlBox = new EditBox(font, wx + 4 + 78, wy + 6, Math.max(60, ww - 8 - 78 - 190), 18, Component.literal("Адрес"));
+        ww = (int) (width * 0.84);
+        wh = (int) (height * 0.84);
+        sc = Math.max(1, (int) Math.round(minecraft.getWindow().getGuiScale()));
+        place();
+        urlBox = new EditBox(font, wx + 4 + 78, wy + 6, Math.max(60, ww - 8 - 78 - 238), 18, Component.literal("Адрес"));
         urlBox.setMaxLength(2048);
         urlBox.setHint(Component.literal("Адрес или запрос для поиска"));
         addRenderableWidget(urlBox);
         MCEFApi.initialize(); // старт загрузки и запуска Chromium (при первом разе докачивается)
-        if (browser != null) browser.resize(cw, ch);
+        if (browser != null) browser.resize(cw * sc, ch * sc);
+    }
+
+    /** Положение окна: по центру плюс сдвиг, который ты задал перетаскиванием. */
+    private void place() {
+        wx = Math.max(-ww + 80, Math.min(width - 80, (width - ww) / 2 + offX));
+        wy = Math.max(0, Math.min(height - 40, (height - wh) / 2 + offY));
+        cx = wx + 4;
+        cy = wy + 30;
+        cw = ww - 8;
+        ch = wh - 34;
     }
 
     private void ensureBrowser() {
@@ -70,7 +81,8 @@ public class BrowserOverlay extends Screen {
         try {
             String start = BrowserHome.url != null ? BrowserHome.url : "https://duckduckgo.com";
             browser = MCEFApi.getInstance().createBrowser(start, false);
-            browser.resize(cw, ch);
+            browser.resize(cw * sc, ch * sc); // физические пиксели: страница чёткая при любом масштабе интерфейса
+            browser.getCefBrowser().setZoomLevel(zoom);
             browser.setFocus(true);
             BrowserHome.url = null;
         } catch (Throwable t) {
@@ -105,12 +117,21 @@ public class BrowserOverlay extends Screen {
         int rx = wx + ww - 4;
         rx -= 22;
         btns.add(new Btn(rx, y, 22, 18, "x", this::onClose));
+        rx -= 24;
+        btns.add(new Btn(rx, y, 22, 18, "A+", () -> setZoom(zoom + 0.5)));
+        rx -= 24;
+        btns.add(new Btn(rx, y, 22, 18, "A-", () -> setZoom(zoom - 0.5)));
         rx -= 62;
         btns.add(new Btn(rx, y, 60, 18, "Выгрузить", this::unload));
         rx -= 58;
         btns.add(new Btn(rx, y, 56, 18, "YouTube", () -> go("https://www.youtube.com")));
         rx -= 40;
         btns.add(new Btn(rx, y, 38, 18, "SC", () -> go("https://soundcloud.com")));
+    }
+
+    private void setZoom(double z) {
+        zoom = Math.max(-3, Math.min(5, z));
+        if (browser != null) browser.getCefBrowser().setZoomLevel(zoom);
     }
 
     private void unload() {
@@ -129,6 +150,9 @@ public class BrowserOverlay extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         renderBackground(g, mx, my, delta);
+        place();
+        urlBox.setX(wx + 82);
+        urlBox.setY(wy + 6);
         ensureBrowser();
         layout();
         MenuScreen.roundRect(g, wx - 1, wy - 1, ww + 2, wh + 2, 9, 0xFF2C2C3C);
@@ -186,7 +210,7 @@ public class BrowserOverlay extends Screen {
     }
 
     private MouseButtonEvent shift(MouseButtonEvent e) {
-        return new MouseButtonEvent(e.x() - cx, e.y() - cy, e.buttonInfo());
+        return new MouseButtonEvent((e.x() - cx) * sc, (e.y() - cy) * sc, e.buttonInfo());
     }
 
     @Override
@@ -201,6 +225,12 @@ public class BrowserOverlay extends Screen {
                 }
             }
         }
+        if (event.button() == 0 && mx >= wx && mx < wx + ww && my >= wy && my < wy + 5 + 25 && !urlBox.isMouseOver(mx, my)) {
+            dragging = true; // тянем окно за верхнюю панель
+            grabX = (int) mx - wx;
+            grabY = (int) my - wy;
+            return true;
+        }
         if (inside(mx, my) && browser != null) {
             urlBox.setFocused(false);
             setFocused(null);
@@ -213,6 +243,7 @@ public class BrowserOverlay extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
         if (browser != null) browser.onMouseReleased(shift(event));
         return super.mouseReleased(event);
     }
@@ -220,7 +251,7 @@ public class BrowserOverlay extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (browser != null && inside(mx, my)) {
-            browser.onMouseScrolled((int) (mx - cx), (int) (my - cy), sy);
+            browser.onMouseScrolled((int) ((mx - cx) * sc), (int) ((my - cy) * sc), sy);
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);
@@ -228,14 +259,19 @@ public class BrowserOverlay extends Screen {
 
     @Override
     public void mouseMoved(double x, double y) {
-        if (browser != null) browser.onMouseMoved((int) (x - cx), (int) (y - cy));
+        if (browser != null) browser.onMouseMoved((int) ((x - cx) * sc), (int) ((y - cy) * sc));
         super.mouseMoved(x, y);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            offX = (int) event.x() - grabX - (width - ww) / 2;
+            offY = (int) event.y() - grabY - (height - wh) / 2;
+            return true;
+        }
         if (browser != null && !urlBox.isFocused()) {
-            browser.onMouseMoved((int) (event.x() - cx), (int) (event.y() - cy));
+            browser.onMouseMoved((int) ((event.x() - cx) * sc), (int) ((event.y() - cy) * sc));
             return true;
         }
         return super.mouseDragged(event, dx, dy);
