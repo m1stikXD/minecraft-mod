@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Оверлей поверх игры (как в Steam): игра продолжает идти, внутри — музыка и сервисы. Открывается Shift + клавиша оверлея. */
 public class MusicOverlay extends Screen {
-    private static final int W = 400, H = 250;
+    private static final int W = 440, H = 250;
     /** Открывает экран браузера. Задаёт Fabric-версия мода, на NeoForge его нет (null). */
     public static java.util.function.Consumer<Screen> browserOpener;
     private static int tab;
@@ -21,7 +21,7 @@ public class MusicOverlay extends Screen {
     private int dragVol = -1;
     private EditBox idBox;
 
-    private static final String[] TABS = {"Музыка", "Spotify", "SoundCloud", "Браузер"};
+    private static final String[] TABS = {"Музыка", "Spotify", "SoundCloud", "Браузер", "Друзья"};
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -62,7 +62,7 @@ public class MusicOverlay extends Screen {
         btns.clear();
         for (int i = 0; i < TABS.length; i++) {
             int k = i;
-            btns.add(new Btn(x0 + 12 + i * 86, y0 + 10, 80, 18, TABS[i], () -> tab = k));
+            btns.add(new Btn(x0 + 12 + i * 78, y0 + 10, 74, 18, TABS[i], () -> tab = k));
         }
         btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
         int y = y0 + 38;
@@ -90,8 +90,10 @@ public class MusicOverlay extends Screen {
         } else if (tab == 2) {
             btns.add(new Btn(x0 + 16, y + 100, 200, 18, "Открыть в браузере оверлея",
                     () -> openBrowser("https://soundcloud.com")));
-        } else if (browserOpener != null) {
-            btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть браузер", () -> openBrowser(null)));
+        } else if (tab == 3) {
+            if (browserOpener != null) btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть браузер", () -> openBrowser(null)));
+        } else {
+            btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть список друзей", () -> minecraft.setScreen(new FriendsScreen(this))));
         }
     }
 
@@ -168,6 +170,12 @@ public class MusicOverlay extends Screen {
                     "Не работает на NeoForge (там браузера нет)."};
             for (int i = 0; i < info.length; i++) text(g, info[i], x0 + 16, y + 20 + i * 12, 0xFFB0B0C0);
             if (browserOpener == null) text(g, "В этой версии мода браузера нет.", x0 + 16, y + 76, 0xFFFF9090);
+        } else if (tab == 4) {
+            text(g, "Друзья и группы", x0 + 16, y, 0xFFFFFFFF);
+            String[] info = {"Список друзей с цветными группами. Друзья онлайн видны в блоке",
+                    "статистики, а когда друг заходит на сервер, мелькает уведомление.",
+                    "Список хранится только у тебя и ни с кем не синхронизируется."};
+            for (int i = 0; i < info.length; i++) text(g, info[i], x0 + 16, y + 20 + i * 12, 0xFFB0B0C0);
         } else {
             text(g, "Браузер", x0 + 16, y, 0xFFFFFFFF);
             String[] info = browserOpener == null
@@ -179,7 +187,7 @@ public class MusicOverlay extends Screen {
         }
 
         for (Btn b : btns) {
-            boolean sel = b.y() == y0 + 10 && b.w() == 80 && b.label().equals(TABS[tab]);
+            boolean sel = b.y() == y0 + 10 && b.w() == 74 && b.label().equals(TABS[tab]);
             boolean hov = b.hit(mx, my);
             if (b.label().isEmpty()) {
                 int idx = scroll + (b.y() - (y + 92)) / 18;

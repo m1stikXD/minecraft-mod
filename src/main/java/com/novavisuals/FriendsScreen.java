@@ -1,0 +1,224 @@
+package com.novavisuals;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Друзья и группы (окно поверх игры, игра идёт дальше). Режимы: Друзья / Онлайн / Группы. */
+public class FriendsScreen extends Screen {
+    private static final int W = 420, H = 262;
+    private static int mode; // 0 друзья, 1 онлайн, 2 группы
+    private static int pickGroup;
+    private static int scroll;
+    private final Screen parent;
+    private int x0, y0;
+    private EditBox box;
+
+    private record Btn(int x, int y, int w, int h, String label, Runnable run) {
+        boolean hit(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
+    private final List<Btn> btns = new ArrayList<>();
+    private final List<Btn> rows = new ArrayList<>(); // строки списка: run = клик по строке
+
+    public FriendsScreen(Screen parent) {
+        super(Component.literal("Друзья"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        Friends.ensure();
+        x0 = (width - W) / 2;
+        y0 = (height - H) / 2;
+        box = new EditBox(font, x0 + 16, y0 + 62, 150, 18, Component.literal("Ник"));
+        box.setMaxLength(16);
+        addRenderableWidget(box);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, 0x66000000);
+    }
+
+    private Friends.Group sel() {
+        pickGroup = Math.floorMod(pickGroup, Friends.groups.size());
+        return Friends.groups.get(pickGroup);
+    }
+
+    private List<String> listNames(net.minecraft.client.Minecraft mc) {
+        return switch (mode) {
+            case 0 -> new ArrayList<>(Friends.friends.keySet());
+            case 1 -> Friends.online(mc);
+            default -> new ArrayList<>();
+        };
+    }
+
+    private void layout() {
+        btns.clear();
+        rows.clear();
+        String[] modes = {"Друзья (" + Friends.friends.size() + ")", "Онлайн", "Группы (" + Friends.groups.size() + ")"};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            btns.add(new Btn(x0 + 12 + i * 112, y0 + 10, 106, 18, modes[i], () -> {
+                mode = k;
+                scroll = 0;
+            }));
+        }
+        btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
+        if (mode != 1) {
+            if (mode == 0) {
+                btns.add(new Btn(x0 + 172, y0 + 62, 110, 18, "Группа: " + sel().name, () -> pickGroup++));
+                btns.add(new Btn(x0 + 288, y0 + 62, 100, 18, "Добавить", () -> {
+                    Friends.add(box.getValue(), sel().name);
+                    box.setValue("");
+                }));
+            } else {
+                btns.add(new Btn(x0 + 172, y0 + 62, 120, 18, "Создать группу", () -> {
+                    Friends.addGroup(box.getValue());
+                    box.setValue("");
+                }));
+            }
+        }
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        int total = mode == 2 ? Friends.groups.size() : listNames(mc).size();
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, total - 7)));
+        int top = y0 + 92;
+        for (int i = 0; i < Math.min(7, total - scroll); i++) {
+            int idx = scroll + i;
+            int ry = top + i * 20;
+            if (mode == 0) {
+                String n = listNames(mc).get(idx);
+                rows.add(new Btn(x0 + 16, ry, W - 70, 18, n, () -> {
+                    Friends.Group cur = Friends.group(Friends.friends.get(n));
+                    int ni = (Friends.groups.indexOf(cur) + 1) % Friends.groups.size();
+                    Friends.friends.put(n, Friends.groups.get(ni).name);
+                    Friends.save();
+                }));
+                btns.add(new Btn(x0 + W - 48, ry, 32, 18, "x", () -> Friends.remove(n)));
+            } else if (mode == 1) {
+                String n = listNames(mc).get(idx);
+                boolean fr = Friends.isFriend(n);
+                rows.add(new Btn(x0 + 16, ry, W - 70, 18, n, () -> {
+                }));
+                btns.add(new Btn(x0 + W - 66, ry, 50, 18, fr ? "Убрать" : "+ Друг", () -> {
+                    if (fr) Friends.remove(n);
+                    else Friends.add(n, sel().name);
+                }));
+            } else {
+                Friends.Group gr = Friends.groups.get(idx);
+                rows.add(new Btn(x0 + 16, ry, W - 70, 18, gr.name, () -> {
+                    gr.color = (gr.color + 1) % Friends.COLORS.length;
+                    Friends.save();
+                }));
+                btns.add(new Btn(x0 + W - 48, ry, 32, 18, "x", () -> Friends.removeGroup(gr)));
+            }
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        renderBackground(g, mx, my, delta);
+        layout();
+        int accent = Theme.accent();
+        MenuScreen.roundRect(g, x0 - 1, y0 - 1, W + 2, H + 2, 9, 0xFF2C2C3C);
+        MenuScreen.roundRect(g, x0, y0, W, H, 8, 0xF0101018);
+        String hint = switch (mode) {
+            case 0 -> "Ник игрока и группа. Клик по имени в списке меняет группу.";
+            case 1 -> "Игроки на этом сервере. Нажми «+ Друг», чтобы добавить.";
+            default -> "Группы раскрашивают друзей. Клик по группе меняет цвет.";
+        };
+        g.drawString(font, hint, x0 + 16, y0 + 38, 0xFFB0B0C0);
+        box.visible = mode != 1;
+        box.active = box.visible;
+        if (mode != 1) g.drawString(font, mode == 0 ? "Ник" : "Название группы", x0 + 16, y0 + 50, 0xFFD0D0DC);
+
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mode == 1 && mc.getConnection() == null) {
+            g.drawString(font, "Ты не на сервере.", x0 + 16, y0 + 96, 0xFFB0B0C0);
+        } else if (mode == 0 && Friends.friends.isEmpty()) {
+            g.drawString(font, "Пока никого. Впиши ник выше или добавь из вкладки «Онлайн».", x0 + 16, y0 + 96, 0xFFB0B0C0);
+        }
+        for (Btn r : rows) {
+            boolean hov = r.hit(mx, my);
+            MenuScreen.roundRect(g, r.x(), r.y(), r.w(), r.h(), 4, hov ? 0xFF2A2040 : 0xFF181822);
+            int col;
+            String right = "";
+            if (mode == 2) {
+                col = Friends.COLORS[Friends.group(r.label()).color];
+                right = Friends.COLOR_NAMES[Friends.group(r.label()).color];
+            } else {
+                String gn = Friends.friends.get(r.label());
+                col = gn != null ? Friends.COLORS[Friends.group(gn).color] : 0xFF808090;
+                right = gn != null ? gn : "";
+            }
+            g.fill(r.x() + 5, r.y() + 5, r.x() + 13, r.y() + 13, col);
+            g.drawString(font, r.label(), r.x() + 19, r.y() + 5, 0xFFFFFFFF);
+            g.drawString(font, right, r.x() + r.w() - 6 - font.width(right), r.y() + 5, col);
+        }
+        for (Btn b : btns) {
+            boolean selBtn = b.y() == y0 + 10 && b.w() == 106 && b.label().startsWith(new String[]{"Друзья", "Онлайн", "Группы"}[mode]);
+            boolean hov = b.hit(mx, my);
+            MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, selBtn ? accent : hov ? 0xFF3A2C5A : 0xFF2A2040);
+            g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);
+        }
+        super.render(g, mx, my, delta);
+        g.drawCenteredString(font, "Список хранится только у тебя. Esc: закрыть.", width / 2, y0 + H + 6, 0xFFB0B0C0);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        if (event.button() == 0) {
+            for (Btn b : new ArrayList<>(btns)) {
+                if (b.hit(event.x(), event.y())) {
+                    box.setFocused(false);
+                    b.run().run();
+                    return true;
+                }
+            }
+            for (Btn r : new ArrayList<>(rows)) {
+                if (r.hit(event.x(), event.y())) {
+                    box.setFocused(false);
+                    r.run().run();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(event, doubled);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        scroll = Math.max(0, scroll - (int) Math.signum(sy));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (box.isFocused() && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+            if (mode == 0) Friends.add(box.getValue(), sel().name);
+            else if (mode == 2) Friends.addGroup(box.getValue());
+            box.setValue("");
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
