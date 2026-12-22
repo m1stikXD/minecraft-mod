@@ -42,11 +42,11 @@ public final class Hud {
             };
             l.add("Смотришь: " + d);
         }
-        if (Feature.FRIENDS_HUD.enabled && !Status.quiet()) {
+        if (Feature.FRIENDS_HUD.enabled) {
             var fr = Friends.onlineFriendsColored(mc);
             if (!fr.isEmpty()) l.add("Друзья (" + fr.size() + "): " + String.join(", ", fr.subList(0, Math.min(5, fr.size()))) + (fr.size() > 5 ? "…" : ""));
         }
-        if (Feature.INFO_MUSIC.enabled && !Status.quiet()) {
+        if (Feature.INFO_MUSIC.enabled) {
             if (MusicPlayer.playing && !MusicPlayer.paused && !MusicPlayer.current().isEmpty()) l.add("Играет: " + MusicPlayer.current());
             else if (Spotify.connected && Spotify.isPlaying && !Spotify.title.isEmpty()) l.add("Spotify: " + Spotify.title);
         }
@@ -95,7 +95,7 @@ public final class Hud {
             var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             if (info != null) ping = info.getLatency();
         }
-        return Status.current.code + "●§r  NOVA  |  " + mc.player.getName().getString() + "  |  " + server
+        return "NOVA  |  " + mc.player.getName().getString() + "  |  " + server
                 + (mc.getCurrentServer() != null ? "  |  " + ping + " мс" : "") + "  |  " + mc.getFps() + " FPS";
     }
 
@@ -138,7 +138,6 @@ public final class Hud {
     public static void render(GuiGraphics g, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        if (Status.current == Status.INVISIBLE) return; // невидимка: весь HUD мода спрятан
 
         Friends.tick(mc);
         if (Feature.ITEM_LABELS.enabled) ItemLabels.render(g, width, height);
