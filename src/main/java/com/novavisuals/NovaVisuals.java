@@ -27,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey, freeLookKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey, freeLookKey, overlayKey;
     private static boolean wasOnGround = true;
 
     public NovaVisuals(IEventBus modBus, ModContainer container) {
@@ -40,6 +40,8 @@ public class NovaVisuals {
         lockKey = new KeyMapping("key.novavisuals.lock", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, cat);
         emoteKey = new KeyMapping("key.novavisuals.emote", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, cat);
         freeLookKey = new KeyMapping("key.novavisuals.freelook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, cat);
+        overlayKey = new KeyMapping("key.novavisuals.overlay", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, cat);
+        Binds.overlay = overlayKey;
         Binds.freeLook = freeLookKey;
         Binds.emote = emoteKey;
         Binds.lock = lockKey;
@@ -56,6 +58,7 @@ public class NovaVisuals {
             e.register(lockKey);
             e.register(emoteKey);
             e.register(freeLookKey);
+            e.register(overlayKey);
         });
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerBelowAll(Identifier.fromNamespaceAndPath(ID, "skygrade"),
@@ -139,6 +142,9 @@ public class NovaVisuals {
         Emotes.tick(mc);
         while (emoteKey.consumeClick()) {
             if (mc.screen == null) Emotes.playSelected();
+        }
+        while (overlayKey.consumeClick()) {
+            if (mc.screen == null && mc.player != null && net.minecraft.client.gui.screens.Screen.hasShiftDown()) mc.setScreen(new MusicOverlay());
         }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);

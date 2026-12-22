@@ -42,6 +42,10 @@ public final class Hud {
             };
             l.add("Смотришь: " + d);
         }
+        if (Feature.INFO_MUSIC.enabled) {
+            if (MusicPlayer.playing && !MusicPlayer.paused && !MusicPlayer.current().isEmpty()) l.add("Играет: " + MusicPlayer.current());
+            else if (Spotify.connected && Spotify.isPlaying && !Spotify.title.isEmpty()) l.add("Spotify: " + Spotify.title);
+        }
         double reach = mc.player.entityInteractionRange();
         if (Feature.INFO_REACH.enabled) l.add(String.format("Дальность атаки: %.1f", reach));
         if (Feature.INFO_TARGET_DIST.enabled) {
