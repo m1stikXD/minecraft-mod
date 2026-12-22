@@ -21,6 +21,9 @@ public class EmoteEditor extends Screen {
     private int frame, part;
     private int dragSlider = -1; // 0..2 углы, 3 скорость, 4 повторы
     private String status = "";
+    private int mainPh = 200;
+    private net.minecraft.client.gui.components.EditBox nameBox;
+    private boolean loading;
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -45,6 +48,13 @@ public class EmoteEditor extends Screen {
         e = list.get(cur);
         frame = Math.min(frame, e.frames.size() - 1);
         Emotes.thirdPerson(true);
+        nameBox = new net.minecraft.client.gui.components.EditBox(font, PX + 36, PY + 24, PW - 72, 18, Component.literal("Название"));
+        nameBox.setMaxLength(24);
+        nameBox.setValue(e.name);
+        nameBox.setResponder(s -> {
+            if (!loading && !s.isBlank()) e.name = s;
+        });
+        addRenderableWidget(nameBox);
         updatePreview();
     }
 
@@ -58,6 +68,9 @@ public class EmoteEditor extends Screen {
         cur = Math.floorMod(i, list.size());
         e = list.get(cur);
         frame = 0;
+        loading = true;
+        nameBox.setValue(e.name);
+        loading = false;
         updatePreview();
     }
 
@@ -125,6 +138,34 @@ public class EmoteEditor extends Screen {
             status = "Сохранено";
         }));
         btns.add(new Btn(x + w / 2 + 2, by + 22, w / 2 - 2, 18, "Готово", this::onClose));
+        mainPh = by + 48 - PY;
+        int tx = PX + PW + 8, tw = 124, ty = PY + 26;
+        btns.add(new Btn(tx + 8, ty, tw - 16, 18, "Копия", () -> {
+            CustomEmote c = e.copy();
+            c.name = e.name + " копия";
+            list.add(cur + 1, c);
+            load(cur + 1);
+            status = "Копия создана (не забудь сохранить)";
+        }));
+        btns.add(new Btn(tx + 8, ty + 22, tw - 16, 18, "Зеркало", () -> {
+            e.mirror();
+            updatePreview();
+            status = "Лево и право поменялись местами";
+        }));
+        btns.add(new Btn(tx + 8, ty + 44, tw - 16, 18, "Копировать код", () -> {
+            minecraft.keyboardHandler.setClipboard(e.encode());
+            status = "Код скопирован — отправь его другу";
+        }));
+        btns.add(new Btn(tx + 8, ty + 66, tw - 16, 18, "Вставить код", () -> {
+            CustomEmote c = CustomEmote.decode(minecraft.keyboardHandler.getClipboard());
+            if (c == null) {
+                status = "В буфере нет кода эмоции";
+            } else {
+                list.add(cur + 1, c);
+                load(cur + 1);
+                status = "Эмоция импортирована (не забудь сохранить)";
+            }
+        }));
     }
 
     private static String shortPart(int i) {
@@ -149,11 +190,13 @@ public class EmoteEditor extends Screen {
         }
         layout();
         int accent = Theme.accent();
-        int ph = btns.get(btns.size() - 1).y() + 26 - PY;
+        int ph = mainPh;
         MenuScreen.roundRect(g, PX, PY, PW, ph, 8, 0xE0101018);
         g.drawString(font, "Редактор эмоций", PX + 8, PY + 8, 0xFFFFFFFF);
-        String nm = (cur + 1) + "/" + list.size() + "  " + e.name;
-        g.drawCenteredString(font, nm, PX + PW / 2, PY + 30, 0xFFD0D0DC);
+        g.drawString(font, (cur + 1) + "/" + list.size(), PX + PW - 8 - font.width((cur + 1) + "/" + list.size()), PY + 8, 0xFFB0B0C0);
+        int tx = PX + PW + 8;
+        MenuScreen.roundRect(g, tx, PY, 124, 118, 8, 0xE0101018);
+        g.drawString(font, "Инструменты", tx + 8, PY + 8, 0xFFFFFFFF);
         for (Btn b : btns) {
             boolean sel = b.label().equals(shortPart(part)) && isPartBtn(b);
             boolean hov = b.hit(mx, my);
@@ -167,6 +210,7 @@ public class EmoteEditor extends Screen {
         slider(g, 4, "Повторов: " + e.repeat, e.repeat, 1, 10, mx, my);
         int fy = sliderY(3) + 26;
         g.drawCenteredString(font, "Кадр " + (frame + 1) + "/" + e.frames.size(), PX + PW / 2, fy + 4, 0xFFFFFFFF);
+        super.render(g, mx, my, delta); // поле названия
         if (!status.isEmpty()) g.drawCenteredString(font, status, PX + PW / 2, PY + ph + 4, 0xFFB0B0C0);
         String hint = "ПКМ по ползунку: сбросить   Колёсико над ползунком: точная подстройка   Esc: готово";
         int w = font.width(hint) + 16;
@@ -216,6 +260,7 @@ public class EmoteEditor extends Screen {
         double mx = event.x(), my = event.y();
         int s = sliderAt(mx, my);
         if (s >= 0) {
+            nameBox.setFocused(false);
             if (event.button() == 1) {
                 if (s < 3) {
                     e.frames.get(frame)[part * 3 + s] = 0;
@@ -230,6 +275,7 @@ public class EmoteEditor extends Screen {
         if (event.button() == 0) {
             for (Btn b : new ArrayList<>(btns)) {
                 if (b.hit(mx, my)) {
+                    nameBox.setFocused(false);
                     b.run().run();
                     if (!"Играть".equals(b.label())) {
                         status = "";
@@ -276,6 +322,7 @@ public class EmoteEditor extends Screen {
 
     @Override
     public void onClose() {
+        for (CustomEmote c : list) if (!c.isBlank()) c.save();
         Emotes.setPreview(null);
         Emotes.thirdPerson(false);
         Emotes.reloadCustoms();
