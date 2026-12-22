@@ -42,6 +42,12 @@ public final class Hud {
             };
             l.add("Смотришь: " + d);
         }
+        double reach = mc.player.entityInteractionRange();
+        if (Feature.INFO_REACH.enabled) l.add(String.format("Дальность атаки: %.1f", reach));
+        if (Feature.INFO_TARGET_DIST.enabled) {
+            double d = targetDistance(mc);
+            if (d >= 0) l.add(String.format("До цели: %s%.1f", d <= reach ? "§a" : "§c", d));
+        }
         if (Feature.INFO_TOTEMS.enabled || Feature.INFO_POTIONS.enabled) {
             int totems = 0, potions = 0, splash = 0;
             var inv = mc.player.getInventory();
@@ -55,6 +61,23 @@ public final class Hud {
             if (Feature.INFO_POTIONS.enabled) l.add("Зелья: " + potions + " / взрывные: " + splash);
         }
         return l;
+    }
+
+    /** Расстояние от глаз до ближайшего существа на линии взгляда (до 12 блоков, без стен между) или -1. */
+    private static double targetDistance(Minecraft mc) {
+        var p = mc.player;
+        var eye = p.getEyePosition();
+        var end = eye.add(p.getViewVector(1.0f).scale(12));
+        double wall = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, end,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p))
+                .getLocation().distanceTo(eye);
+        double best = Double.MAX_VALUE;
+        for (var e : mc.level.entitiesForRendering()) {
+            if (e == p || !(e instanceof net.minecraft.world.entity.LivingEntity) || e.isSpectator()) continue;
+            var hit = e.getBoundingBox().inflate(e.getPickRadius() + 0.05).clip(eye, end);
+            if (hit.isPresent()) best = Math.min(best, hit.get().distanceTo(eye));
+        }
+        return best <= wall + 0.01 && best < Double.MAX_VALUE ? best : -1;
     }
 
     private static String watermarkText(Minecraft mc) {
