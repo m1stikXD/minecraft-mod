@@ -153,7 +153,7 @@ public final class Friends {
         if (t - lastCheck < 20) return;
         lastCheck = t;
         Set<String> now = new HashSet<>(online(mc));
-        if (lastOnline != null && Feature.FRIENDS_ALERT.enabled) {
+        if (lastOnline != null && Feature.FRIENDS_ALERT.enabled && !Status.quiet()) {
             ensure();
             for (String n : now) {
                 if (!lastOnline.contains(n) && friends.containsKey(n)) {
