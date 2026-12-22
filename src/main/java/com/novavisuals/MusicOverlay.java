@@ -99,12 +99,6 @@ public class MusicOverlay extends Screen {
             if (browserOpener != null) btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть браузер", () -> openBrowser(null)));
         } else if (tab == 4) {
             btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть список друзей", () -> minecraft.setScreen(new FriendsScreen(this))));
-            for (Status s : Status.values()) {
-                btns.add(new Btn(x0 + 16 + s.ordinal() * 150, y + 120, 144, 18, s.title, () -> {
-                    Status.current = s;
-                    Config.save();
-                }));
-            }
         } else {
             buildSettings(y);
         }
@@ -225,8 +219,6 @@ public class MusicOverlay extends Screen {
                     "статистики, а когда друг заходит на сервер, мелькает уведомление.",
                     "Список хранится только у тебя и ни с кем не синхронизируется."};
             for (int i = 0; i < info.length; i++) text(g, info[i], x0 + 16, y + 20 + i * 12, 0xFFB0B0C0);
-            text(g, "Статус мода (другие игроки его не видят):", x0 + 16, y + 106, 0xFFFFFFFF);
-            text(g, Status.current.desc, x0 + 16, y + 146, 0xFFB0B0C0);
         } else if (tab == 5) {
             Feature hover = null;
             for (var e : featureBtns.entrySet()) if (e.getKey().hit(mx, my)) hover = e.getValue();
@@ -262,8 +254,7 @@ public class MusicOverlay extends Screen {
                 continue;
             }
             Feature ft = featureBtns.get(b);
-            boolean on = (tab == 5 && ft != null && ft.enabled)
-                    || (tab == 4 && b.w() == 144 && b.label().equals(Status.current.title));
+            boolean on = tab == 5 && ft != null && ft.enabled;
             MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, sel ? accent : on ? 0xFF3A2C5A : hov ? 0xFF3A2C5A : 0xFF2A2040);
             if (on) g.fill(b.x() + 2, b.y() + 4, b.x() + 4, b.y() + b.h() - 4, accent);
             g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);

@@ -39,13 +39,11 @@ public final class Theme {
         }
         ItemLabels.load(p);
         Emotes.load(p);
-        Status.load(p);
     }
 
     public static void save(Properties p) {
         ItemLabels.save(p);
         Emotes.save(p);
-        Status.save(p);
         p.setProperty("THEME_COLOR", String.valueOf(colorIndex));
         p.setProperty("THEME_ALPHA", String.valueOf(alphaIndex));
     }
