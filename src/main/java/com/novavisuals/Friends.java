@@ -134,7 +134,9 @@ public final class Friends {
     public static List<String> onlineFriendsColored(Minecraft mc) {
         ensure();
         List<String> out = new ArrayList<>();
-        for (String n : online(mc)) {
+        Set<String> seen = new LinkedHashSet<>(online(mc));
+        for (var e : Presence.friendInfo.entrySet()) if (!e.getValue().status().equals("offline")) seen.add(e.getKey());
+        for (String n : seen) {
             String g = friends.get(n);
             if (g != null && !n.equalsIgnoreCase(mc.player.getGameProfile().name())) {
                 out.add(CODES[group(g).color] + n + "§r");
@@ -145,15 +147,18 @@ public final class Friends {
 
     /** Раз в секунду смотрит, кто зашёл: пишет над хотбаром, если друг появился на сервере. */
     public static void tick(Minecraft mc) {
+        Presence.ensure();
         if (mc.player == null || mc.level == null) {
             lastOnline = null;
+            Presence.activity = "В меню";
             return;
         }
+        Presence.activity = mc.getCurrentServer() != null ? "На сервере " + mc.getCurrentServer().ip : "Одиночная игра";
         long t = mc.level.getGameTime();
         if (t - lastCheck < 20) return;
         lastCheck = t;
         Set<String> now = new HashSet<>(online(mc));
-        if (lastOnline != null && Feature.FRIENDS_ALERT.enabled) {
+        if (lastOnline != null && Feature.FRIENDS_ALERT.enabled && !Status.quiet()) {
             ensure();
             for (String n : now) {
                 if (!lastOnline.contains(n) && friends.containsKey(n)) {

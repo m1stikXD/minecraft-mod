@@ -18,7 +18,7 @@ public class FriendsScreen extends Screen {
     private static int scroll;
     private final Screen parent;
     private int x0, y0;
-    private EditBox box;
+    private EditBox box, urlBox, keyBox;
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -42,6 +42,17 @@ public class FriendsScreen extends Screen {
         box = new EditBox(font, x0 + 16, y0 + 62, 150, 18, Component.literal("Ник"));
         box.setMaxLength(16);
         addRenderableWidget(box);
+        Presence.ensure();
+        urlBox = new EditBox(font, x0 + 16, y0 + 62, 260, 18, Component.literal("Адрес сервера"));
+        urlBox.setMaxLength(200);
+        urlBox.setHint(Component.literal("Адрес сервера, например 1.2.3.4:8787"));
+        urlBox.setValue(Presence.url);
+        addRenderableWidget(urlBox);
+        keyBox = new EditBox(font, x0 + 16, y0 + 96, 260, 18, Component.literal("Ключ сервера"));
+        keyBox.setMaxLength(100);
+        keyBox.setHint(Component.literal("Ключ сервера (пароль)"));
+        keyBox.setValue(Presence.key);
+        addRenderableWidget(keyBox);
     }
 
     @Override
@@ -65,16 +76,22 @@ public class FriendsScreen extends Screen {
     private void layout() {
         btns.clear();
         rows.clear();
-        String[] modes = {"Друзья (" + Friends.friends.size() + ")", "Онлайн", "Группы (" + Friends.groups.size() + ")"};
-        for (int i = 0; i < 3; i++) {
+        String[] modes = {"Друзья (" + Friends.friends.size() + ")", "Онлайн", "Группы (" + Friends.groups.size() + ")", "Сервер"};
+        for (int i = 0; i < 4; i++) {
             int k = i;
-            btns.add(new Btn(x0 + 12 + i * 112, y0 + 10, 106, 18, modes[i], () -> {
+            btns.add(new Btn(x0 + 12 + i * 100, y0 + 10, 96, 18, modes[i], () -> {
                 mode = k;
                 scroll = 0;
             }));
         }
         btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
-        if (mode != 1) {
+        if (mode == 3) {
+            btns.add(new Btn(x0 + 284, y0 + 62, 120, 18, "Подключить", () -> Presence.connect(urlBox.getValue(), keyBox.getValue())));
+            btns.add(new Btn(x0 + 284, y0 + 96, 120, 18, "Отключить", Presence::disconnect));
+            for (Status s : Status.values()) {
+                btns.add(new Btn(x0 + 16 + s.ordinal() * 130, y0 + 146, 124, 18, s.title, () -> Presence.setStatus(s)));
+            }
+        } else if (mode != 1) {
             if (mode == 0) {
                 btns.add(new Btn(x0 + 172, y0 + 62, 110, 18, "Группа: " + sel().name, () -> pickGroup++));
                 btns.add(new Btn(x0 + 288, y0 + 62, 100, 18, "Добавить", () -> {
@@ -134,12 +151,27 @@ public class FriendsScreen extends Screen {
         String hint = switch (mode) {
             case 0 -> "Ник игрока и группа. Клик по имени в списке меняет группу.";
             case 1 -> "Игроки на этом сервере. Нажми «+ Друг», чтобы добавить.";
+            case 3 -> "Сервер статусов: друзья видят твой статус, ты видишь их.";
             default -> "Группы раскрашивают друзей. Клик по группе меняет цвет.";
         };
         g.drawString(font, hint, x0 + 16, y0 + 38, 0xFFB0B0C0);
-        box.visible = mode != 1;
+        box.visible = mode == 0 || mode == 2;
         box.active = box.visible;
-        if (mode != 1) g.drawString(font, mode == 0 ? "Ник" : "Название группы", x0 + 16, y0 + 50, 0xFFD0D0DC);
+        urlBox.visible = mode == 3;
+        urlBox.active = urlBox.visible;
+        keyBox.visible = mode == 3;
+        keyBox.active = keyBox.visible;
+        if (mode == 3) {
+            g.drawString(font, "Адрес сервера", x0 + 16, y0 + 50, 0xFFD0D0DC);
+            g.drawString(font, "Ключ", x0 + 16, y0 + 84, 0xFFD0D0DC);
+            g.drawString(font, "Твой статус", x0 + 16, y0 + 134, 0xFFFFFFFF);
+            int dot = Presence.connected ? 0xFF55FF55 : 0xFFFF5555;
+            g.fill(x0 + 16, y0 + 176, x0 + 24, y0 + 184, dot);
+            g.drawString(font, Presence.message, x0 + 30, y0 + 176, 0xFFD0D0DC);
+            g.drawString(font, "Друзья видят только твой ник, статус и где ты играешь, и только если ты добавил их в друзья.", x0 + 16, y0 + 196, 0xFF8890A8);
+            g.drawString(font, "Свой сервер: java -jar novapresence.jar --port 8787 --key ПАРОЛЬ (jar лежит на GitHub).", x0 + 16, y0 + 208, 0xFF8890A8);
+        }
+        if (mode == 0 || mode == 2) g.drawString(font, mode == 0 ? "Ник" : "Название группы", x0 + 16, y0 + 50, 0xFFD0D0DC);
 
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mode == 1 && mc.getConnection() == null) {
@@ -159,13 +191,21 @@ public class FriendsScreen extends Screen {
                 String gn = Friends.friends.get(r.label());
                 col = gn != null ? Friends.COLORS[Friends.group(gn).color] : 0xFF808090;
                 right = gn != null ? gn : "";
+                if (mode == 0 && Presence.connected) {
+                    var pi = Presence.info(r.label());
+                    Status st = pi.status().equals("online") ? Status.ONLINE : pi.status().equals("dnd") ? Status.DND : null;
+                    String t = st == null ? "не в сети" : st.title + (pi.activity().isEmpty() ? "" : " · " + pi.activity());
+                    while (font.width(t) > 190 && t.length() > 4) t = t.substring(0, t.length() - 2) + "…";
+                    g.drawString(font, t, r.x() + r.w() - 6 - font.width(t), r.y() + 5, st == null ? 0xFF808090 : st.color);
+                    right = "";
+                }
             }
             g.fill(r.x() + 5, r.y() + 5, r.x() + 13, r.y() + 13, col);
             g.drawString(font, r.label(), r.x() + 19, r.y() + 5, 0xFFFFFFFF);
             g.drawString(font, right, r.x() + r.w() - 6 - font.width(right), r.y() + 5, col);
         }
         for (Btn b : btns) {
-            boolean selBtn = b.y() == y0 + 10 && b.w() == 106 && b.label().startsWith(new String[]{"Друзья", "Онлайн", "Группы"}[mode]);
+            boolean selBtn = b.y() == y0 + 10 && b.w() == 96 && b.label().startsWith(new String[]{"Друзья", "Онлайн", "Группы", "Сервер"}[mode]);
             boolean hov = b.hit(mx, my);
             MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, selBtn ? accent : hov ? 0xFF3A2C5A : 0xFF2A2040);
             g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);

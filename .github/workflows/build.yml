@@ -29,3 +29,14 @@ jobs:
           cp build/libs/novavisuals-2.0.0.jar novavisuals-1.21.11.jar
           gh release delete mod-1.21.11 --cleanup-tag -y || true
           gh release create mod-1.21.11 novavisuals-1.21.11.jar --title "Nova Visuals 1.21.11" --notes "Mod build for Nova Launcher" --target "$GITHUB_SHA"
+      - name: Build and publish presence server
+        if: github.ref_name == 'visual-client-1.21.11'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p srvout
+          javac -d srvout server/NovaPresence.java
+          printf 'Main-Class: NovaPresence\n' > manifest.txt
+          jar cfm novapresence.jar manifest.txt -C srvout .
+          gh release delete presence-server --cleanup-tag -y || true
+          gh release create presence-server novapresence.jar --title "Nova Presence server" --notes "Server for friend statuses: java -jar novapresence.jar --port 8787 --key PASSWORD" --target "$GITHUB_SHA"
