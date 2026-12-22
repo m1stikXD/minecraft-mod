@@ -26,7 +26,7 @@ import org.lwjgl.glfw.GLFW;
 public class NovaVisuals implements ClientModInitializer {
     public static final String ID = "novavisuals";
 
-    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey, freeLookKey;
+    private static KeyMapping menuKey, zoomKey, editorKey, profileKey, lockKey, emoteKey, freeLookKey, overlayKey;
     private static boolean wasOnGround = true;
 
     @Override
@@ -47,6 +47,9 @@ public class NovaVisuals implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, cat));
         freeLookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.freelook",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, cat));
+        overlayKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.overlay",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, cat));
+        Binds.overlay = overlayKey;
         Binds.freeLook = freeLookKey;
         Binds.emote = emoteKey;
         Binds.lock = lockKey;
@@ -138,6 +141,9 @@ public class NovaVisuals implements ClientModInitializer {
         Emotes.tick(mc);
         while (emoteKey.consumeClick()) {
             if (mc.screen == null) Emotes.playSelected();
+        }
+        while (overlayKey.consumeClick()) {
+            if (mc.screen == null && mc.player != null && net.minecraft.client.gui.screens.Screen.hasShiftDown()) mc.setScreen(new MusicOverlay());
         }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);

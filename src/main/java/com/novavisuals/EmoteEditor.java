@@ -330,6 +330,11 @@ public class EmoteEditor extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
+        // без размытия, чтобы модель была видна
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
