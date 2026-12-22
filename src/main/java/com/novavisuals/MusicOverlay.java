@@ -12,16 +12,21 @@ import java.util.List;
 
 /** Оверлей поверх игры (как в Steam): игра продолжает идти, внутри — музыка и сервисы. Открывается Shift + клавиша оверлея. */
 public class MusicOverlay extends Screen {
-    private static final int W = 440, H = 250;
+    private static final int W = 490, H = 250;
     /** Открывает экран браузера. Задаёт Fabric-версия мода, на NeoForge его нет (null). */
     public static java.util.function.Consumer<Screen> browserOpener;
+    private static final Feature.Category[] CATS = java.util.Arrays.stream(Feature.Category.values())
+            .filter(c -> c != Feature.Category.MODEL && c != Feature.Category.EMOTES && c != Feature.Category.PROFILES
+                    && c != Feature.Category.BINDS && c != Feature.Category.THEME).toArray(Feature.Category[]::new);
+    private static int cat, setScroll;
+    private final java.util.Map<Btn, Feature> featureBtns = new java.util.HashMap<>();
     private static int tab;
     private static int scroll;
     private int x0, y0;
     private int dragVol = -1;
     private EditBox idBox;
 
-    private static final String[] TABS = {"Музыка", "Spotify", "SoundCloud", "Браузер", "Друзья"};
+    private static final String[] TABS = {"Музыка", "Spotify", "SoundCloud", "Браузер", "Друзья", "Настройки"};
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -62,7 +67,7 @@ public class MusicOverlay extends Screen {
         btns.clear();
         for (int i = 0; i < TABS.length; i++) {
             int k = i;
-            btns.add(new Btn(x0 + 12 + i * 78, y0 + 10, 74, 18, TABS[i], () -> tab = k));
+            btns.add(new Btn(x0 + 12 + i * 74, y0 + 10, 70, 18, TABS[i], () -> tab = k));
         }
         btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
         int y = y0 + 38;
@@ -92,8 +97,46 @@ public class MusicOverlay extends Screen {
                     () -> openBrowser("https://soundcloud.com")));
         } else if (tab == 3) {
             if (browserOpener != null) btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть браузер", () -> openBrowser(null)));
-        } else {
+        } else if (tab == 4) {
             btns.add(new Btn(x0 + 16, y + 60, 200, 18, "Открыть список друзей", () -> minecraft.setScreen(new FriendsScreen(this))));
+        } else {
+            buildSettings(y);
+        }
+    }
+
+    private void buildSettings(int y) {
+        featureBtns.clear();
+        btns.add(new Btn(x0 + 16, y, 24, 18, "<", () -> {
+            cat = Math.floorMod(cat - 1, CATS.length);
+            setScroll = 0;
+        }));
+        btns.add(new Btn(x0 + 44, y, 150, 18, CATS[cat].title, () -> {
+            cat = (cat + 1) % CATS.length;
+            setScroll = 0;
+        }));
+        btns.add(new Btn(x0 + 198, y, 24, 18, ">", () -> {
+            cat = (cat + 1) % CATS.length;
+            setScroll = 0;
+        }));
+        btns.add(new Btn(x0 + W - 16 - 150, y, 150, 18, "Полное меню мода", () -> minecraft.setScreen(new MenuScreen())));
+        java.util.List<Feature> list = new java.util.ArrayList<>();
+        for (Feature f : Feature.values()) if (f.category == CATS[cat]) list.add(f);
+        int rowsTotal = (list.size() + 1) / 2;
+        setScroll = Math.max(0, Math.min(setScroll, Math.max(0, rowsTotal - 6)));
+        int cw = (W - 32 - 8) / 2;
+        for (int r = 0; r < 6 && setScroll + r < rowsTotal; r++) {
+            for (int c = 0; c < 2; c++) {
+                int i = (setScroll + r) * 2 + c;
+                if (i >= list.size()) break;
+                Feature f = list.get(i);
+                Btn b = new Btn(x0 + 16 + c * (cw + 8), y + 26 + r * 20, cw, 18,
+                        f.title + (f.enabled ? ": ВКЛ" : ": ВЫКЛ"), () -> {
+                    f.enabled = !f.enabled;
+                    Config.save();
+                });
+                btns.add(b);
+                featureBtns.put(b, f);
+            }
         }
     }
 
@@ -176,6 +219,16 @@ public class MusicOverlay extends Screen {
                     "статистики, а когда друг заходит на сервер, мелькает уведомление.",
                     "Список хранится только у тебя и ни с кем не синхронизируется."};
             for (int i = 0; i < info.length; i++) text(g, info[i], x0 + 16, y + 20 + i * 12, 0xFFB0B0C0);
+        } else if (tab == 5) {
+            Feature hover = null;
+            for (var e : featureBtns.entrySet()) if (e.getKey().hit(mx, my)) hover = e.getValue();
+            String d = hover != null ? hover.desc : "Наведи на функцию, чтобы увидеть описание. Клик включает или выключает. Ползунки и цвета есть в полном меню.";
+            int ly = y + 26 + 6 * 20 + 2;
+            for (var line : font.split(Component.literal(d), W - 32)) {
+                if (ly > y0 + H - 12) break;
+                g.drawString(font, line, x0 + 16, ly, 0xFFB0B0C0);
+                ly += 10;
+            }
         } else {
             text(g, "Браузер", x0 + 16, y, 0xFFFFFFFF);
             String[] info = browserOpener == null
@@ -187,7 +240,7 @@ public class MusicOverlay extends Screen {
         }
 
         for (Btn b : btns) {
-            boolean sel = b.y() == y0 + 10 && b.w() == 74 && b.label().equals(TABS[tab]);
+            boolean sel = b.y() == y0 + 10 && b.w() == 70 && b.label().equals(TABS[tab]);
             boolean hov = b.hit(mx, my);
             if (b.label().isEmpty()) {
                 int idx = scroll + (b.y() - (y + 92)) / 18;
@@ -200,7 +253,10 @@ public class MusicOverlay extends Screen {
                 }
                 continue;
             }
-            MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, sel ? accent : hov ? 0xFF3A2C5A : 0xFF2A2040);
+            Feature ft = featureBtns.get(b);
+            boolean on = tab == 5 && ft != null && ft.enabled;
+            MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, sel ? accent : on ? 0xFF3A2C5A : hov ? 0xFF3A2C5A : 0xFF2A2040);
+            if (on) g.fill(b.x() + 2, b.y() + 4, b.x() + 4, b.y() + b.h() - 4, accent);
             g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);
         }
         super.render(g, mx, my, delta); // поле Client ID
@@ -267,6 +323,10 @@ public class MusicOverlay extends Screen {
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (tab == 0) {
             scroll = Math.max(0, Math.min(Math.max(0, MusicPlayer.tracks.size() - 5), scroll - (int) Math.signum(sy)));
+            return true;
+        }
+        if (tab == 5) {
+            setScroll = Math.max(0, setScroll - (int) Math.signum(sy));
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);
