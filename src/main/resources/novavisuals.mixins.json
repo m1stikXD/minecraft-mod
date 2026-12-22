@@ -2,6 +2,6 @@
   "required": true,
   "package": "com.novavisuals.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["DayTimeMixin", "FogColorMixin", "TargetGlowMixin", "MinecraftAccessor", "EntityRenderDispatcherMixin", "SoundManagerMixin", "ChatMixin", "ContainerScreenAccessor", "CameraLockMixin", "PlayerModelMixin"],
+  "client": ["DayTimeMixin", "FogColorMixin", "TargetGlowMixin", "MinecraftAccessor", "EntityRenderDispatcherMixin", "SoundManagerMixin", "ChatMixin", "ContainerScreenAccessor", "CameraLockMixin", "PlayerModelMixin", "FreeLookMixin", "FreeLookCameraMixin"],
   "injectors": { "defaultRequire": 1 }
 }
