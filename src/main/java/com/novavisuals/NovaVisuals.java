@@ -144,7 +144,7 @@ public class NovaVisuals {
             if (mc.screen == null) Emotes.playSelected();
         }
         while (overlayKey.consumeClick()) {
-            if (mc.screen == null && mc.player != null && net.minecraft.client.gui.screens.Screen.hasShiftDown()) mc.setScreen(new MusicOverlay());
+            if (mc.screen == null && mc.player != null && mc.options.keyShift.isDown()) mc.setScreen(new MusicOverlay());
         }
         while (lockKey.consumeClick()) CameraLock.toggle(mc);
         StorageLabels.tick(mc);

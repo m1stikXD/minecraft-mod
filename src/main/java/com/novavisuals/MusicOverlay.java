@@ -246,7 +246,7 @@ public class MusicOverlay extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!idBox.isFocused() && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && hasShiftDown()) {
+        if (!idBox.isFocused() && event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB && (event.modifiers() & 1) != 0) {
             onClose();
             return true;
         }
