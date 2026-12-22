@@ -17,6 +17,7 @@ public final class CustomEmote {
     public static final String[] PARTS = {"Голова", "Тело", "Правая рука", "Левая рука", "Правая нога", "Левая нога"};
 
     public String name;
+    private String fileKey; // имя, под которым эмоция лежит на диске (нужно при переименовании)
     public int speed = 12;   // тиков на переход между кадрами
     public int repeat = 3;   // сколько раз проиграть цикл кадров
     public final List<float[]> frames = new ArrayList<>(); // 6 частей * 3 оси (x, y, z)
@@ -80,6 +81,7 @@ public final class CustomEmote {
                 for (int k = 0; k < 18 && k < v.length; k++) f[k] = Float.parseFloat(v[k].trim());
                 e.frames.add(f);
             }
+            e.fileKey = e.name;
             return e;
         } catch (Exception ex) {
             return null;
@@ -90,7 +92,81 @@ public final class CustomEmote {
         return name.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim();
     }
 
+    public boolean isBlank() {
+        if (fileKey != null || frames.size() > 1) return false;
+        for (float v : frames.get(0)) if (v != 0) return false;
+        return true;
+    }
+
+    public CustomEmote copy() {
+        CustomEmote c = new CustomEmote(name);
+        c.speed = speed;
+        c.repeat = repeat;
+        c.frames.clear();
+        for (float[] f : frames) c.frames.add(f.clone());
+        return c;
+    }
+
+    /** Зеркало: левая и правая сторона меняются местами, повороты по Y и Z меняют знак. */
+    public void mirror() {
+        for (float[] f : frames) {
+            for (int pair = 2; pair <= 4; pair += 2) {
+                for (int k = 0; k < 3; k++) {
+                    float t = f[pair * 3 + k];
+                    f[pair * 3 + k] = f[(pair + 1) * 3 + k];
+                    f[(pair + 1) * 3 + k] = t;
+                }
+            }
+            for (int part = 0; part < 6; part++) {
+                f[part * 3 + 1] = -f[part * 3 + 1];
+                f[part * 3 + 2] = -f[part * 3 + 2];
+            }
+        }
+    }
+
+    /** Код для обмена: одна строка, которую можно отправить другу. */
+    public String encode() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(name.replace("\n", " ")).append('\n').append(speed).append('\n').append(repeat);
+        for (float[] f : frames) {
+            sb.append('\n');
+            for (float v : f) sb.append(Math.round(v)).append(',');
+        }
+        return "NVE1:" + java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public static CustomEmote decode(String code) {
+        try {
+            code = code.trim();
+            if (!code.startsWith("NVE1:")) return null;
+            String[] l = new String(java.util.Base64.getUrlDecoder().decode(code.substring(5)),
+                    java.nio.charset.StandardCharsets.UTF_8).split("\n");
+            CustomEmote e = new CustomEmote(l[0].isBlank() ? "Импорт" : l[0]);
+            e.speed = Math.max(2, Math.min(60, Integer.parseInt(l[1])));
+            e.repeat = Math.max(1, Math.min(20, Integer.parseInt(l[2])));
+            e.frames.clear();
+            for (int i = 3; i < l.length && e.frames.size() < 32; i++) {
+                float[] f = new float[18];
+                String[] v = l[i].split(",");
+                for (int k = 0; k < 18 && k < v.length; k++) f[k] = Math.max(-180, Math.min(180, Float.parseFloat(v[k].trim())));
+                e.frames.add(f);
+            }
+            if (e.frames.isEmpty()) e.frames.add(new float[18]);
+            return e;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     public void save() {
+        if (fileKey != null && !fileKey.equals(name)) {
+            try {
+                Files.deleteIfExists(dir().resolve(fileName(fileKey) + ".properties"));
+            } catch (IOException ignored) {
+            }
+        }
+        fileKey = name;
         Properties pr = new Properties();
         pr.setProperty("name", name);
         pr.setProperty("speed", String.valueOf(speed));
@@ -109,7 +185,7 @@ public final class CustomEmote {
 
     public void delete() {
         try {
-            Files.deleteIfExists(dir().resolve(fileName(name) + ".properties"));
+            Files.deleteIfExists(dir().resolve(fileName(fileKey != null ? fileKey : name) + ".properties"));
         } catch (IOException ignored) {
         }
     }
