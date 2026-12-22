@@ -50,6 +50,7 @@ public class NovaVisuals implements ClientModInitializer {
         overlayKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.novavisuals.overlay",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_TAB, cat));
         Binds.overlay = overlayKey;
+        MusicOverlay.browserOpener = s -> Minecraft.getInstance().setScreen(new BrowserOverlay(s));
         Binds.freeLook = freeLookKey;
         Binds.emote = emoteKey;
         Binds.lock = lockKey;

@@ -6,11 +6,18 @@ version = '2.0.0'
 group = 'com.novavisuals'
 base { archivesName = 'novavisuals' }
 
+repositories {
+    maven { url = 'https://maven.dimaskama.net/releases' }
+}
+
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.18.2'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11'
+    // встроенный браузер на Chromium (MCEF Modern), вшит в наш jar
+    include(modImplementation('net.dimaskama:mcef-modern:0.3.3+mc1.21.11.jcef146.0.10'))
+    modCompileOnly 'me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
