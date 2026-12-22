@@ -42,11 +42,11 @@ public final class Hud {
             };
             l.add("Смотришь: " + d);
         }
-        if (Feature.FRIENDS_HUD.enabled) {
+        if (Feature.FRIENDS_HUD.enabled && !Status.quiet()) {
             var fr = Friends.onlineFriendsColored(mc);
             if (!fr.isEmpty()) l.add("Друзья (" + fr.size() + "): " + String.join(", ", fr.subList(0, Math.min(5, fr.size()))) + (fr.size() > 5 ? "…" : ""));
         }
-        if (Feature.INFO_MUSIC.enabled) {
+        if (Feature.INFO_MUSIC.enabled && !Status.quiet()) {
             if (MusicPlayer.playing && !MusicPlayer.paused && !MusicPlayer.current().isEmpty()) l.add("Играет: " + MusicPlayer.current());
             else if (Spotify.connected && Spotify.isPlaying && !Spotify.title.isEmpty()) l.add("Spotify: " + Spotify.title);
         }
