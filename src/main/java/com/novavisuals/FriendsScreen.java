@@ -114,7 +114,9 @@ public class FriendsScreen extends Screen {
             int ry = top + i * 20;
             if (mode == 0) {
                 String n = listNames(mc).get(idx);
-                rows.add(new Btn(x0 + 16, ry, W - 70, 18, n, () -> {
+                int un = DirectChat.unread.getOrDefault(n, 0);
+                btns.add(new Btn(x0 + W - 98, ry, 46, 18, un > 0 ? "Чат (" + un + ")" : "Чат", () -> minecraft.setScreen(new DirectChatScreen(this, n))));
+                rows.add(new Btn(x0 + 16, ry, W - 120, 18, n, () -> {
                     Friends.Group cur = Friends.group(Friends.friends.get(n));
                     int ni = (Friends.groups.indexOf(cur) + 1) % Friends.groups.size();
                     Friends.friends.put(n, Friends.groups.get(ni).name);

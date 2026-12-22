@@ -113,8 +113,9 @@ public final class Presence {
         thread = new Thread(() -> {
             while (running) {
                 syncOnce();
+                if (connected) DirectChat.poll();
                 try {
-                    Thread.sleep(5000);
+                    Thread.sleep(3000);
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -185,6 +186,14 @@ public final class Presence {
 
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    public static String token() {
+        return token;
+    }
+
+    public static String nick() {
+        return Minecraft.getInstance().getUser().getName();
     }
 
     public static Info info(String nick) {
