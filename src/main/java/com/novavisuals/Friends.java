@@ -101,6 +101,7 @@ public final class Friends {
 
     public static void remove(String nick) {
         friends.remove(nick);
+        Presence.unfriend(nick);
         save();
     }
 

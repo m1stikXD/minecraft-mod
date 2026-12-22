@@ -24,6 +24,11 @@ public final class Presence {
     public static volatile String message = "Сервер не указан";
     public static volatile String activity = "В меню";
     public static final Map<String, Info> friendInfo = new ConcurrentHashMap<>();
+    /** Подтверждённые друзья, входящие заявки и исходящие (ждут ответа) по данным сервера. */
+    public static final Set<String> linked = ConcurrentHashMap.newKeySet();
+    public static final List<String> incoming = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static final Set<String> outgoing = ConcurrentHashMap.newKeySet();
+    private static final Set<String> seenRequests = new HashSet<>();
     private static volatile boolean running, loaded;
     private static Thread thread;
 
@@ -130,10 +135,8 @@ public final class Presence {
         try {
             var mc = Minecraft.getInstance();
             String nick = mc.getUser().getName();
-            StringBuilder fr = new StringBuilder();
-            for (String n : Friends.friends.keySet()) fr.append(fr.length() > 0 ? "," : "").append(n);
             String body = "nick=" + enc(nick) + "&token=" + enc(token) + "&status=" + Status.current.wire
-                    + "&activity=" + enc(activity) + "&friends=" + enc(fr.toString());
+                    + "&activity=" + enc(activity);
             HttpURLConnection c = (HttpURLConnection) URI.create(url + "/sync").toURL().openConnection();
             c.setRequestMethod("POST");
             c.setDoOutput(true);
@@ -149,13 +152,41 @@ public final class Presence {
                 return;
             }
             Map<String, Info> now = new HashMap<>();
+            List<String> in = new ArrayList<>();
+            Set<String> out = new HashSet<>();
             for (String line : resp.split("\n")) {
                 String[] a = line.split("\t", -1);
-                if (a.length >= 2) now.put(a[0], new Info(a[1], a.length > 2 ? a[2] : ""));
+                if (a.length < 2) continue;
+                switch (a[0]) {
+                    case "F" -> now.put(a[1], new Info(a.length > 2 ? a[2] : "offline", a.length > 3 ? a[3] : ""));
+                    case "R" -> in.add(a[1]);
+                    case "O" -> out.add(a[1]);
+                    default -> {
+                    }
+                }
             }
             Presence.onUpdate(now);
             friendInfo.clear();
             friendInfo.putAll(now);
+            linked.clear();
+            linked.addAll(now.keySet());
+            outgoing.clear();
+            outgoing.addAll(out);
+            incoming.clear();
+            incoming.addAll(in);
+            announceRequests(in);
+            var mc2 = Minecraft.getInstance();
+            mc2.execute(() -> {
+                Friends.ensure();
+                boolean changed = false;
+                for (String n : now.keySet()) {
+                    if (!Friends.friends.containsKey(n)) {
+                        Friends.friends.put(n, Friends.groups.get(0).name);
+                        changed = true;
+                    }
+                }
+                if (changed) Friends.save();
+            });
             connected = true;
             message = "Подключено";
         } catch (Exception e) {
@@ -186,6 +217,79 @@ public final class Presence {
 
     private static String enc(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static void announceRequests(List<String> in) {
+        var mc = Minecraft.getInstance();
+        for (String n : in) {
+            if (seenRequests.add(n) && Feature.FRIENDS_ALERT.enabled && !Status.quiet()) {
+                mc.execute(() -> {
+                    if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§e[Nova] заявка в друзья от " + n), true);
+                });
+            }
+        }
+        seenRequests.retainAll(in);
+    }
+
+    private static String[] call(String path, String body) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) URI.create(url + path).toURL().openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            if (!key.isEmpty()) c.setRequestProperty("X-Key", key);
+            c.getOutputStream().write(("nick=" + enc(nick()) + "&token=" + enc(token) + "&" + body).getBytes(StandardCharsets.UTF_8));
+            int code = c.getResponseCode();
+            String r = new String((code < 400 ? c.getInputStream() : c.getErrorStream()).readAllBytes(), StandardCharsets.UTF_8).trim();
+            return new String[]{String.valueOf(code), r};
+        } catch (Exception e) {
+            return new String[]{"0", "нет связи с сервером"};
+        }
+    }
+
+    private static void async(Runnable r) {
+        Thread t = new Thread(r, "nova-presence-act");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Отправить заявку в друзья. done получает текст результата (в потоке игры). */
+    public static void sendRequest(String to, java.util.function.Consumer<String> done) {
+        var mc = Minecraft.getInstance();
+        async(() -> {
+            String[] r = call("/req", "to=" + enc(to));
+            String msg;
+            if (r[0].equals("200")) {
+                msg = r[1].equals("accepted") ? to + " уже ждал(а) твою заявку, вы теперь друзья" : "Заявка отправлена игроку " + to;
+                mc.execute(() -> {
+                    Friends.ensure();
+                    if (!Friends.friends.containsKey(to)) Friends.friends.put(to, Friends.groups.get(0).name);
+                    Friends.save();
+                });
+                if (!r[1].equals("accepted")) outgoing.add(to);
+            } else {
+                msg = "Не получилось: " + r[1];
+            }
+            mc.execute(() -> done.accept(msg));
+        });
+    }
+
+    public static void respond(String from, boolean accept) {
+        incoming.remove(from);
+        async(() -> {
+            call("/resp", "from=" + enc(from) + "&accept=" + (accept ? "1" : "0"));
+            syncOnce();
+        });
+    }
+
+    /** Убрать из друзей на сервере или отозвать свою заявку. */
+    public static void unfriend(String who) {
+        if (!connected) return;
+        linked.remove(who);
+        outgoing.remove(who);
+        friendInfo.remove(who);
+        async(() -> call("/unfriend", "who=" + enc(who)));
     }
 
     public static String token() {
