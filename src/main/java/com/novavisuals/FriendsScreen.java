@@ -12,13 +12,14 @@ import java.util.List;
 
 /** Друзья и группы (окно поверх игры, игра идёт дальше). Режимы: Друзья / Онлайн / Группы. */
 public class FriendsScreen extends Screen {
-    private static final int W = 420, H = 262;
+    private static final int W = 450, H = 262;
     private static int mode; // 0 друзья, 1 онлайн, 2 группы
     private static int pickGroup;
     private static int scroll;
     private final Screen parent;
     private int x0, y0;
     private EditBox box, urlBox, keyBox;
+    private String notice = "";
 
     private record Btn(int x, int y, int w, int h, String label, Runnable run) {
         boolean hit(double mx, double my) {
@@ -69,19 +70,35 @@ public class FriendsScreen extends Screen {
         return switch (mode) {
             case 0 -> new ArrayList<>(Friends.friends.keySet());
             case 1 -> Friends.online(mc);
+            case 4 -> new ArrayList<>(Presence.incoming);
             default -> new ArrayList<>();
         };
+    }
+
+    /** Добавить друга: при подключённом сервере сначала уходит заявка, иначе запись только у тебя. */
+    private void addFriend(String nick) {
+        nick = nick.trim();
+        if (nick.isEmpty()) return;
+        if (Presence.connected) {
+            Presence.sendRequest(nick, m -> notice = m);
+        } else {
+            Friends.add(nick, sel().name);
+            notice = "Сервер не подключён: ник добавлен только у тебя, без подтверждения.";
+        }
     }
 
     private void layout() {
         btns.clear();
         rows.clear();
-        String[] modes = {"Друзья (" + Friends.friends.size() + ")", "Онлайн", "Группы (" + Friends.groups.size() + ")", "Сервер"};
-        for (int i = 0; i < 4; i++) {
-            int k = i;
-            btns.add(new Btn(x0 + 12 + i * 100, y0 + 10, 96, 18, modes[i], () -> {
+        String[] modes = {"Друзья (" + Friends.friends.size() + ")", "Онлайн", "Группы (" + Friends.groups.size() + ")", "Сервер",
+                "Заявки" + (Presence.incoming.isEmpty() ? "" : " (" + Presence.incoming.size() + ")")};
+        int[] order = {0, 4, 1, 2, 3};
+        for (int i = 0; i < 5; i++) {
+            int k = order[i];
+            btns.add(new Btn(x0 + 12 + i * 80, y0 + 10, 76, 18, modes[k], () -> {
                 mode = k;
                 scroll = 0;
+                notice = "";
             }));
         }
         btns.add(new Btn(x0 + W - 28, y0 + 10, 16, 18, "x", this::onClose));
@@ -91,11 +108,11 @@ public class FriendsScreen extends Screen {
             for (Status s : Status.values()) {
                 btns.add(new Btn(x0 + 16 + s.ordinal() * 130, y0 + 146, 124, 18, s.title, () -> Presence.setStatus(s)));
             }
-        } else if (mode != 1) {
+        } else if (mode != 1 && mode != 4) {
             if (mode == 0) {
                 btns.add(new Btn(x0 + 172, y0 + 62, 110, 18, "Группа: " + sel().name, () -> pickGroup++));
-                btns.add(new Btn(x0 + 288, y0 + 62, 100, 18, "Добавить", () -> {
-                    Friends.add(box.getValue(), sel().name);
+                btns.add(new Btn(x0 + 288, y0 + 62, 120, 18, Presence.connected ? "Отправить заявку" : "Добавить", () -> {
+                    addFriend(box.getValue());
                     box.setValue("");
                 }));
             } else {
@@ -115,7 +132,9 @@ public class FriendsScreen extends Screen {
             if (mode == 0) {
                 String n = listNames(mc).get(idx);
                 int un = DirectChat.unread.getOrDefault(n, 0);
-                btns.add(new Btn(x0 + W - 98, ry, 46, 18, un > 0 ? "Чат (" + un + ")" : "Чат", () -> minecraft.setScreen(new DirectChatScreen(this, n))));
+                if (!Presence.connected || Presence.linked.contains(n)) {
+                    btns.add(new Btn(x0 + W - 98, ry, 46, 18, un > 0 ? "Чат (" + un + ")" : "Чат", () -> minecraft.setScreen(new DirectChatScreen(this, n))));
+                }
                 rows.add(new Btn(x0 + 16, ry, W - 120, 18, n, () -> {
                     Friends.Group cur = Friends.group(Friends.friends.get(n));
                     int ni = (Friends.groups.indexOf(cur) + 1) % Friends.groups.size();
@@ -130,8 +149,14 @@ public class FriendsScreen extends Screen {
                 }));
                 btns.add(new Btn(x0 + W - 66, ry, 50, 18, fr ? "Убрать" : "+ Друг", () -> {
                     if (fr) Friends.remove(n);
-                    else Friends.add(n, sel().name);
+                    else addFriend(n);
                 }));
+            } else if (mode == 4) {
+                String n = listNames(mc).get(idx);
+                rows.add(new Btn(x0 + 16, ry, W - 170, 18, n, () -> {
+                }));
+                btns.add(new Btn(x0 + W - 148, ry, 64, 18, "Принять", () -> Presence.respond(n, true)));
+                btns.add(new Btn(x0 + W - 80, ry, 64, 18, "Отклонить", () -> Presence.respond(n, false)));
             } else {
                 Friends.Group gr = Friends.groups.get(idx);
                 rows.add(new Btn(x0 + 16, ry, W - 70, 18, gr.name, () -> {
@@ -154,6 +179,7 @@ public class FriendsScreen extends Screen {
             case 0 -> "Ник игрока и группа. Клик по имени в списке меняет группу.";
             case 1 -> "Игроки на этом сервере. Нажми «+ Друг», чтобы добавить.";
             case 3 -> "Сервер статусов: друзья видят твой статус, ты видишь их.";
+            case 4 -> "Входящие заявки в друзья. Пока не примешь, игрок не видит твой статус и не может писать.";
             default -> "Группы раскрашивают друзей. Клик по группе меняет цвет.";
         };
         g.drawString(font, hint, x0 + 16, y0 + 38, 0xFFB0B0C0);
@@ -178,6 +204,8 @@ public class FriendsScreen extends Screen {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mode == 1 && mc.getConnection() == null) {
             g.drawString(font, "Ты не на сервере.", x0 + 16, y0 + 96, 0xFFB0B0C0);
+        } else if (mode == 4 && Presence.incoming.isEmpty()) {
+            g.drawString(font, Presence.connected ? "Новых заявок нет." : "Заявки работают при подключённом сервере (вкладка «Сервер»).", x0 + 16, y0 + 96, 0xFFB0B0C0);
         } else if (mode == 0 && Friends.friends.isEmpty()) {
             g.drawString(font, "Пока никого. Впиши ник выше или добавь из вкладки «Онлайн».", x0 + 16, y0 + 96, 0xFFB0B0C0);
         }
@@ -196,7 +224,10 @@ public class FriendsScreen extends Screen {
                 if (mode == 0 && Presence.connected) {
                     var pi = Presence.info(r.label());
                     Status st = pi.status().equals("online") ? Status.ONLINE : pi.status().equals("dnd") ? Status.DND : null;
-                    String t = st == null ? "не в сети" : st.title + (pi.activity().isEmpty() ? "" : " · " + pi.activity());
+                    boolean lk = Presence.linked.contains(r.label());
+                    String t = !lk ? (Presence.outgoing.contains(r.label()) ? "заявка отправлена" : "не подтверждён")
+                            : st == null ? "не в сети" : st.title + (pi.activity().isEmpty() ? "" : " · " + pi.activity());
+                    if (!lk) st = null;
                     while (font.width(t) > 190 && t.length() > 4) t = t.substring(0, t.length() - 2) + "…";
                     g.drawString(font, t, r.x() + r.w() - 6 - font.width(t), r.y() + 5, st == null ? 0xFF808090 : st.color);
                     right = "";
@@ -207,13 +238,14 @@ public class FriendsScreen extends Screen {
             g.drawString(font, right, r.x() + r.w() - 6 - font.width(right), r.y() + 5, col);
         }
         for (Btn b : btns) {
-            boolean selBtn = b.y() == y0 + 10 && b.w() == 96 && b.label().startsWith(new String[]{"Друзья", "Онлайн", "Группы", "Сервер"}[mode]);
+            boolean selBtn = b.y() == y0 + 10 && b.w() == 76 && b.label().startsWith(new String[]{"Друзья", "Онлайн", "Группы", "Сервер", "Заявки"}[mode]);
             boolean hov = b.hit(mx, my);
             MenuScreen.roundRect(g, b.x(), b.y(), b.w(), b.h(), 5, selBtn ? accent : hov ? 0xFF3A2C5A : 0xFF2A2040);
             g.drawCenteredString(font, b.label(), b.x() + b.w() / 2, b.y() + (b.h() - 8) / 2, 0xFFFFFFFF);
         }
         super.render(g, mx, my, delta);
-        g.drawCenteredString(font, "Список хранится только у тебя. Esc: закрыть.", width / 2, y0 + H + 6, 0xFFB0B0C0);
+        if (!notice.isEmpty()) g.drawString(font, notice, x0 + 16, y0 + H - 16, 0xFFE0E0A0);
+        g.drawCenteredString(font, "Esc: закрыть.", width / 2, y0 + H + 6, 0xFFB0B0C0);
     }
 
     @Override
@@ -246,7 +278,7 @@ public class FriendsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (box.isFocused() && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
-            if (mode == 0) Friends.add(box.getValue(), sel().name);
+            if (mode == 0) addFriend(box.getValue());
             else if (mode == 2) Friends.addGroup(box.getValue());
             box.setValue("");
             return true;

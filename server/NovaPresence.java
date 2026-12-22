@@ -35,6 +35,37 @@ public final class NovaPresence {
     static final long MAX_FILE = 8L * 1024 * 1024;
     static final long KEEP_MS = 24L * 3600 * 1000;
     static final Map<String, User> users = new ConcurrentHashMap<>();
+    /** Принятые дружбы (симметрично) и входящие заявки: ник строчными буквами. */
+    static final Map<String, Set<String>> links = new ConcurrentHashMap<>();
+    static final Map<String, Set<String>> requests = new ConcurrentHashMap<>();
+    static final Path linkFile = Paths.get("links.properties");
+
+    static synchronized void saveLinks() {
+        Properties p = new Properties();
+        links.forEach((k, v) -> { if (!v.isEmpty()) p.setProperty("link." + k, String.join(",", v)); });
+        requests.forEach((k, v) -> { if (!v.isEmpty()) p.setProperty("req." + k, String.join(",", v)); });
+        try (Writer w = Files.newBufferedWriter(linkFile)) { p.store(w, "friendships and requests"); } catch (IOException ignored) { }
+    }
+
+    static void loadLinks() {
+        if (!Files.exists(linkFile)) return;
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(linkFile)) { p.load(r); } catch (IOException e) { return; }
+        for (String k : p.stringPropertyNames()) {
+            Set<String> set = ConcurrentHashMap.newKeySet();
+            for (String n : p.getProperty(k).split(",")) if (!n.isEmpty()) set.add(n);
+            if (k.startsWith("link.")) links.put(k.substring(5), set);
+            else if (k.startsWith("req.")) requests.put(k.substring(4), set);
+        }
+    }
+
+    static String display(String lower) {
+        return tokens.getProperty("nick:" + lower, lower);
+    }
+
+    static boolean linked(String a, String b) {
+        return links.getOrDefault(a.toLowerCase(), Set.of()).contains(b.toLowerCase());
+    }
     static final Properties tokens = new Properties();
     static Path tokenFile = Paths.get("tokens.properties");
     static String key = "";
@@ -46,10 +77,14 @@ public final class NovaPresence {
             if (args[i].equals("--key")) key = args[i + 1];
         }
         if (Files.exists(tokenFile)) try (Reader r = Files.newBufferedReader(tokenFile)) { tokens.load(r); }
+        loadLinks();
         HttpServer s = HttpServer.create(new InetSocketAddress(port), 0);
         s.createContext("/ping", ex -> send(ex, 200, "ok"));
         s.createContext("/sync", NovaPresence::sync);
         s.createContext("/msg", NovaPresence::msg);
+        s.createContext("/req", NovaPresence::req);
+        s.createContext("/resp", NovaPresence::resp);
+        s.createContext("/unfriend", NovaPresence::unfriend);
         s.createContext("/upload", NovaPresence::upload);
         s.createContext("/inbox", NovaPresence::inbox);
         s.createContext("/file", NovaPresence::file);
@@ -94,6 +129,7 @@ public final class NovaPresence {
                 String have = tokens.getProperty(id);
                 if (have == null) {
                     tokens.setProperty(id, token);
+                    tokens.setProperty("nick:" + id, nick);
                     try (Writer w = Files.newBufferedWriter(tokenFile)) { tokens.store(w, "nick secrets"); }
                 } else if (!have.equals(token)) {
                     send(ex, 403, "ник занят другим игроком");
@@ -107,25 +143,78 @@ public final class NovaPresence {
             u.status = st.equals("dnd") || st.equals("invisible") ? st : "online";
             u.activity = clean(f.getOrDefault("activity", ""), 60);
             u.last = System.currentTimeMillis();
-            Set<String> fr = new LinkedHashSet<>();
-            for (String n : f.getOrDefault("friends", "").split(",")) {
-                if (n.matches("[A-Za-z0-9_]{1,16}") && fr.size() < 200) fr.add(n);
-            }
-            Set<String> lower = new HashSet<>();
-            for (String n : fr) lower.add(n.toLowerCase());
-            u.friends = lower;
-
             StringBuilder out = new StringBuilder();
             long now = System.currentTimeMillis();
-            for (String n : fr) {
-                User o = users.get(n.toLowerCase());
-                boolean see = o != null && now - o.last < 30_000 && !o.status.equals("invisible") && o.friends.contains(id);
-                out.append(n).append('\t').append(see ? o.status : "offline").append('\t').append(see ? o.activity : "").append('\n');
+            for (String l : links.getOrDefault(id, Set.of())) {
+                User o = users.get(l);
+                boolean see = o != null && now - o.last < 30_000 && !o.status.equals("invisible");
+                out.append("F\t").append(display(l)).append('\t').append(see ? o.status : "offline").append('\t').append(see ? o.activity : "").append('\n');
             }
+            for (String l : requests.getOrDefault(id, Set.of())) out.append("R\t").append(display(l)).append('\n');
+            for (var e : requests.entrySet()) if (e.getValue().contains(id)) out.append("O\t").append(display(e.getKey())).append('\n');
             send(ex, 200, out.toString());
         } catch (Exception e) {
             send(ex, 500, "ошибка сервера");
         }
+    }
+
+    static String field(Map<String, String> f, String k) { return f.getOrDefault(k, ""); }
+
+    /** Заявка в друзья. Если встречная заявка уже есть, дружба подтверждается сразу. */
+    static void req(HttpExchange ex) throws IOException {
+        try {
+            Map<String, String> f = form(new String(ex.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8));
+            String nick = field(f, "nick"), to = field(f, "to");
+            if (auth(ex, nick, field(f, "token")) == null) return;
+            String a = nick.toLowerCase(), b = to.toLowerCase();
+            if (!to.matches("[A-Za-z0-9_]{1,16}") || a.equals(b)) { send(ex, 400, "плохой ник"); return; }
+            if (!tokens.containsKey(b)) { send(ex, 404, "игрок не найден: он ещё ни разу не подключался к серверу"); return; }
+            if (linked(a, b)) { send(ex, 409, "вы уже друзья"); return; }
+            if (requests.getOrDefault(a, Set.of()).contains(b)) {
+                requests.get(a).remove(b);
+                links.computeIfAbsent(a, k -> ConcurrentHashMap.newKeySet()).add(b);
+                links.computeIfAbsent(b, k -> ConcurrentHashMap.newKeySet()).add(a);
+                saveLinks();
+                send(ex, 200, "accepted");
+                return;
+            }
+            requests.computeIfAbsent(b, k -> ConcurrentHashMap.newKeySet()).add(a);
+            saveLinks();
+            send(ex, 200, "ok");
+        } catch (Exception e) { send(ex, 500, "ошибка сервера"); }
+    }
+
+    static void resp(HttpExchange ex) throws IOException {
+        try {
+            Map<String, String> f = form(new String(ex.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8));
+            String nick = field(f, "nick"), from = field(f, "from");
+            if (auth(ex, nick, field(f, "token")) == null) return;
+            String me = nick.toLowerCase(), fr = from.toLowerCase();
+            Set<String> mine = requests.getOrDefault(me, Set.of());
+            if (!mine.contains(fr)) { send(ex, 404, "заявки нет"); return; }
+            mine.remove(fr);
+            if (field(f, "accept").equals("1")) {
+                links.computeIfAbsent(me, k -> ConcurrentHashMap.newKeySet()).add(fr);
+                links.computeIfAbsent(fr, k -> ConcurrentHashMap.newKeySet()).add(me);
+            }
+            saveLinks();
+            send(ex, 200, "ok");
+        } catch (Exception e) { send(ex, 500, "ошибка сервера"); }
+    }
+
+    /** Удалить из друзей или отозвать свою заявку. */
+    static void unfriend(HttpExchange ex) throws IOException {
+        try {
+            Map<String, String> f = form(new String(ex.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8));
+            String nick = field(f, "nick"), who = field(f, "who");
+            if (auth(ex, nick, field(f, "token")) == null) return;
+            String a = nick.toLowerCase(), b = who.toLowerCase();
+            links.getOrDefault(a, Set.of()).remove(b);
+            links.getOrDefault(b, Set.of()).remove(a);
+            requests.getOrDefault(b, Set.of()).remove(a);
+            saveLinks();
+            send(ex, 200, "ok");
+        } catch (Exception e) { send(ex, 500, "ошибка сервера"); }
     }
 
     static void cleanup() {
@@ -150,8 +239,7 @@ public final class NovaPresence {
     /** Можно ли писать from -> to: получатель должен был сам добавить отправителя в друзья. */
     static String canSend(String from, String to) {
         if (!to.matches("[A-Za-z0-9_]{1,16}") || from.equalsIgnoreCase(to)) return "плохой получатель";
-        User r = users.get(to.toLowerCase());
-        if (r == null || !r.friends.contains(from.toLowerCase())) return "игрок не добавил тебя в друзья";
+        if (!linked(from, to)) return "вы не друзья (нужна принятая заявка)";
         long pending = 0;
         synchronized (msgs) { for (Msg m : msgs) if (m.to.equalsIgnoreCase(to)) pending++; }
         if (pending > 500) return "у получателя слишком много непрочитанных";
