@@ -293,7 +293,7 @@ public class MusicOverlay extends Screen {
             bar(g, x0 + 16, y + 14, W - 32, MusicPlayer.totalMs > 0 ? (double) MusicPlayer.posMs / MusicPlayer.totalMs : 0);
             volume(g, x0 + 16, y + 78 - 14 + 14, 150, MusicPlayer.volume);
             if (MusicPlayer.tracks.isEmpty()) {
-                text(g, "Положи .ogg или .wav в папку музыки и нажми «Обновить список».", x0 + 16, y + 100, 0xFFB0B0C0);
+                text(g, "Положи .mp3, .ogg или .wav в папку музыки и нажми «Обновить список».", x0 + 16, y + 100, 0xFFB0B0C0);
             }
             if (!MusicPlayer.error.isEmpty()) text(g, MusicPlayer.error, x0 + 16, y + 206 - 14, 0xFFFF7070);
         } else if (tab == 1) {
