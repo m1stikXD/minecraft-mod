@@ -18,13 +18,17 @@ neoForge {
     }
 }
 
-jarJar.enable()
-
+configurations { shade }
 dependencies {
-    // MP3-декодер для встроенного плеера, вшит в jar мода
-    jarJar(implementation('com.googlecode.soundlibs:jlayer')) {
-        version { strictly '[1.0.1.4,)'; prefer '1.0.1.4' }
+    // MP3-декодер для встроенного плеера, вшивается в jar мода
+    shade 'com.googlecode.soundlibs:jlayer:1.0.1.4'
+    implementation 'com.googlecode.soundlibs:jlayer:1.0.1.4'
+}
+jar {
+    from { configurations.shade.collect { it.isDirectory() ? it : zipTree(it) } } {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF'
     }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
