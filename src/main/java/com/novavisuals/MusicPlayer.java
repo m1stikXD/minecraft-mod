@@ -7,7 +7,9 @@ import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.libc.LibCStdlib;
 
 import javax.sound.sampled.*;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -19,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Локальный плеер: играет .ogg и .wav из config/novavisuals/music. Звук идёт отдельно от звуков игры. */
+/** Локальный плеер: играет .mp3, .ogg и .wav из config/novavisuals/music. Звук идёт отдельно от звуков игры. */
 public final class MusicPlayer {
     public static final List<Path> tracks = new ArrayList<>();
     public static volatile int index = -1;
@@ -43,7 +45,7 @@ public final class MusicPlayer {
         try (Stream<Path> s = Files.list(dir())) {
             s.filter(p -> {
                 String n = p.getFileName().toString().toLowerCase();
-                return n.endsWith(".ogg") || n.endsWith(".wav");
+                return n.endsWith(".mp3") || n.endsWith(".ogg") || n.endsWith(".wav");
             }).sorted().forEach(tracks::add);
         } catch (IOException ignored) {
         }
@@ -103,7 +105,37 @@ public final class MusicPlayer {
         AudioFormat fmt;
         long frames;
         String n = path.getFileName().toString().toLowerCase();
-        if (n.endsWith(".ogg")) {
+        if (n.endsWith(".mp3")) {
+            ByteArrayOutputStream pcm = new ByteArrayOutputStream(1 << 20);
+            int rate = 44100, chans = 2;
+            try (InputStream is = new BufferedInputStream(Files.newInputStream(path))) {
+                javazoom.jl.decoder.Bitstream bs = new javazoom.jl.decoder.Bitstream(is);
+                javazoom.jl.decoder.Decoder dec = new javazoom.jl.decoder.Decoder();
+                javazoom.jl.decoder.Header h;
+                boolean first = true;
+                while ((h = bs.readFrame()) != null) {
+                    javazoom.jl.decoder.SampleBuffer sb = (javazoom.jl.decoder.SampleBuffer) dec.decodeFrame(h, bs);
+                    if (first) {
+                        rate = sb.getSampleFrequency();
+                        chans = sb.getChannelCount();
+                        first = false;
+                    }
+                    short[] buf = sb.getBuffer();
+                    int len = sb.getBufferLength();
+                    for (int i = 0; i < len; i++) {
+                        pcm.write(buf[i] & 0xFF);
+                        pcm.write((buf[i] >> 8) & 0xFF);
+                    }
+                    bs.closeFrame();
+                }
+                bs.close();
+            }
+            byte[] out = pcm.toByteArray();
+            if (out.length == 0) throw new IOException("пустой mp3");
+            fmt = new AudioFormat(rate, 16, chans, true, false);
+            in = new ByteArrayInputStream(out);
+            frames = out.length / (2L * chans);
+        } else if (n.endsWith(".ogg")) {
             byte[] raw = Files.readAllBytes(path);
             ByteBuffer buf = MemoryUtil.memAlloc(raw.length);
             buf.put(raw).flip();

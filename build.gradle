@@ -16,6 +16,7 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.18.2'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11'
     // встроенный браузер на Chromium (MCEF Modern), вшит в наш jar
+    include(implementation('com.googlecode.soundlibs:jlayer:1.0.1.4'))
     include(modImplementation('net.dimaskama:mcef-modern:0.3.3+mc1.21.11.jcef146.0.10'))
     modCompileOnly 'me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179'
 }
