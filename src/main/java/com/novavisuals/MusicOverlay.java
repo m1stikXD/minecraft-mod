@@ -91,8 +91,7 @@ public class MusicOverlay extends Screen {
     private List<Dock> dock() {
         List<Dock> d = new ArrayList<>();
         d.add(new Dock("Музыка", 0, () -> toggleWin(0)));
-        d.add(new Dock("Spotify", 1, () -> toggleWin(1)));
-        d.add(new Dock("SoundCloud", 2, () -> toggleWin(2)));
+        // Spotify и SoundCloud убраны: стриминг в игре не работает без Widevine
         d.add(new Dock("Браузер", -1, () -> openBrowser(null)));
         d.add(new Dock("Друзья", -1, () -> minecraft.setScreen(new FriendsScreen(this))));
         d.add(new Dock("Настройки", 3, () -> toggleWin(3)));
@@ -105,7 +104,7 @@ public class MusicOverlay extends Screen {
     }
 
     private int dockX(int i) {
-        return (width - 6 * 92) / 2 + i * 92;
+        return (width - 4 * 92) / 2 + i * 92;
     }
 
     private int dockY() {
